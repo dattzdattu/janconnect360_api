@@ -31,13 +31,19 @@ api/
 │   ├── appointments.php  # Sprint 2: Appointments & Janata Darbar booking
 │   ├── welfare.php       # Sprint 3: Welfare schemes & assistance screening
 │   ├── blood.php         # Sprint 3: Blood donor registry & requests
-│   └── jobs.php          # Sprint 3: Jobs, applications & work profiles
+│   ├── jobs.php          # Sprint 3: Jobs, applications & work profiles
+│   ├── projects.php      # Sprint 4: Development works, progress & 5/50-yr plans
+│   ├── programmes.php    # Sprint 4: Community programmes & registrations
+│   ├── notices.php       # Sprint 4: Notices, translations & citizen inbox
+│   ├── communications.php# Sprint 4: Campaigns & delivery simulator
+│   └── reports.php       # Sprint 4: Dashboards & operational reports
 └── database/
     ├── schema.sql        # MySQL/MariaDB schema (InnoDB, utf8mb4, composite tenant FKs)
     ├── seed.php          # CLI seed script (creates panaji-demo workspace)
     └── migrations/
         ├── sprint2.sql   # Sprint 2 tables (field_visits, tasks, appointments, households...)
-        └── sprint3.sql   # Sprint 3 tables (schemes, blood, jobs, work_profiles...)
+        ├── sprint3.sql   # Sprint 3 tables (schemes, blood, jobs, work_profiles...)
+        └── sprint4.sql   # Sprint 4 tables (projects, programmes, notices, campaigns...)
 ```
 
 ## Setup (XAMPP)
@@ -47,6 +53,7 @@ api/
    C:\xampp\mysql\bin\mysql.exe -u root < api\database\schema.sql
    C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint2.sql
    C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint3.sql
+   C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint4.sql
    ```
 3. Run the seed script:
    ```powershell

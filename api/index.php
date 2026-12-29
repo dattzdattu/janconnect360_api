@@ -24,6 +24,11 @@ require_once __DIR__ . '/routes/appointments.php';
 require_once __DIR__ . '/routes/welfare.php';
 require_once __DIR__ . '/routes/blood.php';
 require_once __DIR__ . '/routes/jobs.php';
+require_once __DIR__ . '/routes/projects.php';
+require_once __DIR__ . '/routes/programmes.php';
+require_once __DIR__ . '/routes/notices.php';
+require_once __DIR__ . '/routes/communications.php';
+require_once __DIR__ . '/routes/reports.php';
 
 // Global CORS & preflight handling
 send_cors_headers();
@@ -215,5 +220,43 @@ if (match_route('POST', '/v1/job-applications/([^/]+)/transition', $method, $pat
 if (match_route('GET', '/v1/me/work-profile', $method, $path, $m)) { handle_get_my_work_profile(); }
 if (match_route('PUT', '/v1/me/work-profile', $method, $path, $m)) { handle_put_my_work_profile(); }
 if (match_route('GET', '/v1/work-profiles', $method, $path, $m)) { handle_list_work_profiles(); }
+
+// Sprint 4: Development Works, Progress & 5/50-Year Plans
+if (match_route('GET', '/v1/projects', $method, $path, $m)) { handle_list_projects(); }
+if (match_route('POST', '/v1/projects', $method, $path, $m)) { handle_create_project(); }
+if (match_route('POST', '/v1/projects/([^/]+)/publication', $method, $path, $m)) { handle_publish_project($m[1]); }
+if (match_route('GET', '/v1/projects/([^/]+)/progress', $method, $path, $m)) { handle_list_project_progress($m[1]); }
+if (match_route('POST', '/v1/projects/([^/]+)/progress', $method, $path, $m)) { handle_create_project_progress($m[1]); }
+if (match_route('GET', '/v1/projects/([^/]+)', $method, $path, $m)) { handle_get_project($m[1]); }
+
+if (match_route('GET', '/v1/development-plans', $method, $path, $m)) { handle_list_development_plans(); }
+if (match_route('POST', '/v1/development-plans', $method, $path, $m)) { handle_create_development_plan(); }
+
+// Sprint 4: Community Programmes & Attendance
+if (match_route('GET', '/v1/programmes', $method, $path, $m)) { handle_list_programmes(); }
+if (match_route('POST', '/v1/programmes', $method, $path, $m)) { handle_create_programme(); }
+if (match_route('POST', '/v1/programmes/([^/]+)/transition', $method, $path, $m)) { handle_transition_programme($m[1]); }
+if (match_route('POST', '/v1/programmes/([^/]+)/registration', $method, $path, $m)) { handle_register_programme($m[1]); }
+if (match_route('GET', '/v1/programmes/([^/]+)', $method, $path, $m)) { handle_get_programme($m[1]); }
+if (match_route('POST', '/v1/programme-participants/([^/]+)/attendance', $method, $path, $m)) { handle_mark_programme_attendance($m[1]); }
+
+// Sprint 4: Notices, Translations & Citizen Inbox
+if (match_route('GET', '/v1/notices', $method, $path, $m)) { handle_list_notices(); }
+if (match_route('POST', '/v1/notices', $method, $path, $m)) { handle_create_notice(); }
+if (match_route('PUT', '/v1/notices/([^/]+)/translations', $method, $path, $m)) { handle_upsert_notice_translation($m[1]); }
+if (match_route('POST', '/v1/notices/([^/]+)/publication', $method, $path, $m)) { handle_publish_notice($m[1]); }
+if (match_route('GET', '/v1/me/notifications', $method, $path, $m)) { handle_get_my_notifications(); }
+if (match_route('POST', '/v1/me/notifications/read', $method, $path, $m)) { handle_mark_notifications_read(); }
+
+// Sprint 4: Campaigns & Delivery Simulator
+if (match_route('GET', '/v1/campaigns', $method, $path, $m)) { handle_list_campaigns(); }
+if (match_route('POST', '/v1/campaigns', $method, $path, $m)) { handle_create_campaign(); }
+if (match_route('POST', '/v1/campaigns/([^/]+)/preview', $method, $path, $m)) { handle_preview_campaign($m[1]); }
+if (match_route('POST', '/v1/delivery-simulations', $method, $path, $m)) { handle_run_delivery_simulation(); }
+if (match_route('GET', '/v1/delivery-attempts', $method, $path, $m)) { handle_list_delivery_attempts(); }
+
+// Sprint 4: Dashboards & Reports
+if (match_route('GET', '/v1/dashboard/([a-z]+)', $method, $path, $m)) { handle_get_dashboard($m[1]); }
+if (match_route('GET', '/v1/reports/([a-z-]+)', $method, $path, $m)) { handle_get_report($m[1]); }
 
 json_error(404, 'not_found', "Route not found: $method $path");
