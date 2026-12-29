@@ -17,6 +17,13 @@ require_once __DIR__ . '/routes/residents.php';
 require_once __DIR__ . '/routes/cases.php';
 require_once __DIR__ . '/routes/public.php';
 require_once __DIR__ . '/routes/audit.php';
+require_once __DIR__ . '/routes/visits.php';
+require_once __DIR__ . '/routes/tasks.php';
+require_once __DIR__ . '/routes/households.php';
+require_once __DIR__ . '/routes/appointments.php';
+require_once __DIR__ . '/routes/welfare.php';
+require_once __DIR__ . '/routes/blood.php';
+require_once __DIR__ . '/routes/jobs.php';
 
 // Global CORS & preflight handling
 send_cors_headers();
@@ -143,5 +150,70 @@ if (match_route('POST', '/v1/public/([^/]+)/case-tracking', $method, $path, $m))
 
 // Audit Events
 if (match_route('GET', '/v1/audit-events', $method, $path, $m)) { handle_list_audit_events(); }
+
+// Sprint 2: Field Visits
+if (match_route('GET', '/v1/visits', $method, $path, $m)) { handle_list_visits(); }
+if (match_route('POST', '/v1/visits', $method, $path, $m)) { handle_create_visit(); }
+if (match_route('POST', '/v1/visits/([^/]+)/transition', $method, $path, $m)) { handle_transition_visit($m[1]); }
+if (match_route('GET', '/v1/visits/([^/]+)', $method, $path, $m)) { handle_get_visit($m[1]); }
+if (match_route('PATCH', '/v1/visits/([^/]+)', $method, $path, $m)) { handle_update_visit($m[1]); }
+
+// Sprint 2: Team Tasks
+if (match_route('GET', '/v1/tasks', $method, $path, $m)) { handle_list_tasks(); }
+if (match_route('POST', '/v1/tasks', $method, $path, $m)) { handle_create_task(); }
+if (match_route('POST', '/v1/tasks/([^/]+)/transition', $method, $path, $m)) { handle_transition_task($m[1]); }
+if (match_route('GET', '/v1/tasks/([^/]+)', $method, $path, $m)) { handle_get_task($m[1]); }
+if (match_route('PATCH', '/v1/tasks/([^/]+)', $method, $path, $m)) { handle_update_task($m[1]); }
+
+// Sprint 2: Households, Reviews & Family Connections
+if (match_route('GET', '/v1/households', $method, $path, $m)) { handle_list_households(); }
+if (match_route('POST', '/v1/households', $method, $path, $m)) { handle_create_household(); }
+if (match_route('POST', '/v1/households/([^/]+)/membership-proposals', $method, $path, $m)) { handle_create_membership_proposal($m[1]); }
+if (match_route('POST', '/v1/households/([^/]+)/family-connections', $method, $path, $m)) { handle_create_family_connection($m[1]); }
+if (match_route('GET', '/v1/households/([^/]+)', $method, $path, $m)) { handle_get_household($m[1]); }
+if (match_route('PATCH', '/v1/households/([^/]+)', $method, $path, $m)) { handle_update_household($m[1]); }
+
+if (match_route('GET', '/v1/household-reviews', $method, $path, $m)) { handle_list_household_reviews(); }
+if (match_route('POST', '/v1/household-reviews/([^/]+)/decision', $method, $path, $m)) { handle_decide_household_review($m[1]); }
+if (match_route('GET', '/v1/family-connections', $method, $path, $m)) { handle_list_family_connections(); }
+
+// Sprint 2: Appointments & Janata Darbar
+if (match_route('GET', '/v1/appointments', $method, $path, $m)) { handle_list_appointments(); }
+if (match_route('POST', '/v1/appointments', $method, $path, $m)) { handle_create_appointment(); }
+if (match_route('POST', '/v1/appointments/([^/]+)/transition', $method, $path, $m)) { handle_transition_appointment($m[1]); }
+if (match_route('GET', '/v1/appointments/([^/]+)', $method, $path, $m)) { handle_get_appointment($m[1]); }
+if (match_route('PATCH', '/v1/appointments/([^/]+)', $method, $path, $m)) { handle_update_appointment($m[1]); }
+
+// Sprint 3: Welfare Schemes & Individual Assistance
+if (match_route('GET', '/v1/schemes', $method, $path, $m)) { handle_list_schemes(); }
+if (match_route('POST', '/v1/schemes', $method, $path, $m)) { handle_create_scheme(); }
+if (match_route('GET', '/v1/schemes/([^/]+)', $method, $path, $m)) { handle_get_scheme($m[1]); }
+if (match_route('PATCH', '/v1/schemes/([^/]+)', $method, $path, $m)) { handle_update_scheme($m[1]); }
+
+if (match_route('GET', '/v1/assistance', $method, $path, $m)) { handle_list_assistance(); }
+if (match_route('POST', '/v1/assistance', $method, $path, $m)) { handle_create_assistance(); }
+if (match_route('POST', '/v1/assistance/([^/]+)/transition', $method, $path, $m)) { handle_transition_assistance($m[1]); }
+if (match_route('GET', '/v1/assistance/([^/]+)', $method, $path, $m)) { handle_get_assistance($m[1]); }
+
+// Sprint 3: Blood Donor Registry & Coordination Requests
+if (match_route('PUT', '/v1/me/donor-registration', $method, $path, $m)) { handle_put_my_donor_registration(); }
+if (match_route('GET', '/v1/donors', $method, $path, $m)) { handle_list_donors(); }
+if (match_route('GET', '/v1/blood-requests', $method, $path, $m)) { handle_list_blood_requests(); }
+if (match_route('POST', '/v1/blood-requests', $method, $path, $m)) { handle_create_blood_request(); }
+if (match_route('POST', '/v1/blood-requests/([^/]+)/transition', $method, $path, $m)) { handle_transition_blood_request($m[1]); }
+
+// Sprint 3: Jobs, Applications & Work Profiles
+if (match_route('GET', '/v1/jobs', $method, $path, $m)) { handle_list_jobs(); }
+if (match_route('POST', '/v1/jobs', $method, $path, $m)) { handle_create_job(); }
+if (match_route('POST', '/v1/jobs/([^/]+)/publication', $method, $path, $m)) { handle_publish_job($m[1]); }
+if (match_route('POST', '/v1/jobs/([^/]+)/applications', $method, $path, $m)) { handle_apply_job($m[1]); }
+if (match_route('GET', '/v1/jobs/([^/]+)', $method, $path, $m)) { handle_get_job($m[1]); }
+
+if (match_route('GET', '/v1/job-applications', $method, $path, $m)) { handle_list_job_applications(); }
+if (match_route('POST', '/v1/job-applications/([^/]+)/transition', $method, $path, $m)) { handle_transition_job_application($m[1]); }
+
+if (match_route('GET', '/v1/me/work-profile', $method, $path, $m)) { handle_get_my_work_profile(); }
+if (match_route('PUT', '/v1/me/work-profile', $method, $path, $m)) { handle_put_my_work_profile(); }
+if (match_route('GET', '/v1/work-profiles', $method, $path, $m)) { handle_list_work_profiles(); }
 
 json_error(404, 'not_found', "Route not found: $method $path");

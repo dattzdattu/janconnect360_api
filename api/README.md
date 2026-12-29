@@ -24,10 +24,20 @@ api/
 │   ├── residents.php     # Citizen register & append-only consents
 │   ├── cases.php         # Requests/cases, timeline, transitions, bulk assign, feedback
 │   ├── public.php        # Unauthenticated public intake & secret tracking
-│   └── audit.php         # Read-only audit log
+│   ├── audit.php         # Read-only audit log
+│   ├── visits.php        # Sprint 2: Field visits & evidence verification
+│   ├── tasks.php         # Sprint 2: Team tasks & review workflow
+│   ├── households.php    # Sprint 2: Households, reviews & family connections
+│   ├── appointments.php  # Sprint 2: Appointments & Janata Darbar booking
+│   ├── welfare.php       # Sprint 3: Welfare schemes & assistance screening
+│   ├── blood.php         # Sprint 3: Blood donor registry & requests
+│   └── jobs.php          # Sprint 3: Jobs, applications & work profiles
 └── database/
     ├── schema.sql        # MySQL/MariaDB schema (InnoDB, utf8mb4, composite tenant FKs)
-    └── seed.php          # CLI seed script (creates panaji-demo workspace)
+    ├── seed.php          # CLI seed script (creates panaji-demo workspace)
+    └── migrations/
+        ├── sprint2.sql   # Sprint 2 tables (field_visits, tasks, appointments, households...)
+        └── sprint3.sql   # Sprint 3 tables (schemes, blood, jobs, work_profiles...)
 ```
 
 ## Setup (XAMPP)
@@ -35,6 +45,8 @@ api/
 2. Import `api/database/schema.sql` into MySQL (phpMyAdmin or CLI):
    ```powershell
    C:\xampp\mysql\bin\mysql.exe -u root < api\database\schema.sql
+   C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint2.sql
+   C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint3.sql
    ```
 3. Run the seed script:
    ```powershell
