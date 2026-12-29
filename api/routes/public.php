@@ -211,3 +211,64 @@ function handle_public_track_case($slug)
         'updates' => $updates,
     ));
 }
+
+function handle_public_content_list($slug, $kind)
+{
+    $ws = find_public_workspace($slug);
+    $pdo = get_db();
+
+    if ($kind === 'projects') {
+        $stmt = $pdo->prepare(
+            "SELECT id, title, status, completion_pct, current_milestone, target_on, details
+             FROM projects WHERE workspace_id = ? AND public_status = 'published' ORDER BY created_at DESC LIMIT 50"
+        );
+        $stmt->execute(array($ws['id']));
+        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
+    }
+    if ($kind === 'programmes') {
+        $stmt = $pdo->prepare(
+            "SELECT id, title, programme_area, event_on, start_time, venue, status, youtube_url, details
+             FROM programmes WHERE workspace_id = ? AND public_status = 'published' ORDER BY event_on DESC LIMIT 50"
+        );
+        $stmt->execute(array($ws['id']));
+        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
+    }
+    if ($kind === 'schemes') {
+        $stmt = $pdo->prepare(
+            "SELECT id, title, service_category, eligibility, required_documents, application_link, deadline_on, details
+             FROM schemes WHERE workspace_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 50"
+        );
+        $stmt->execute(array($ws['id']));
+        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
+    }
+    if ($kind === 'jobs') {
+        $stmt = $pdo->prepare(
+            "SELECT id, title, employer, deadline_on, openings, pay_information, description, requirements
+             FROM jobs WHERE workspace_id = ? AND status = 'published' ORDER BY deadline_on ASC LIMIT 50"
+        );
+        $stmt->execute(array($ws['id']));
+        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
+    }
+    if ($kind === 'notices') {
+        $stmt = $pdo->prepare(
+            "SELECT id, title, category, publish_at, message, youtube_url
+             FROM notices WHERE workspace_id = ? AND status = 'published' ORDER BY publish_at DESC LIMIT 50"
+        );
+        $stmt->execute(array($ws['id']));
+        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
+    }
+    if ($kind === 'faqs') {
+        $locale = get_request_locale();
+        $stmt = $pdo->prepare(
+            "SELECT f.id, f.category, f.locale, f.question, f.answer
+             FROM faqs f
+             INNER JOIN faq_surfaces fs ON fs.workspace_id = f.workspace_id AND fs.faq_id = f.id
+             WHERE f.workspace_id = ? AND f.status = 'published' AND fs.surface = 'public' AND f.locale = ?
+             ORDER BY f.category ASC LIMIT 50"
+        );
+        $stmt->execute(array($ws['id'], $locale));
+        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
+    }
+
+    json_error(404, 'not_found', "Unknown public content kind: $kind");
+}

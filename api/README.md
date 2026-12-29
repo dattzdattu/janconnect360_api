@@ -36,14 +36,19 @@ api/
 │   ├── programmes.php    # Sprint 4: Community programmes & registrations
 │   ├── notices.php       # Sprint 4: Notices, translations & citizen inbox
 │   ├── communications.php# Sprint 4: Campaigns & delivery simulator
-│   └── reports.php       # Sprint 4: Dashboards & operational reports
+│   ├── reports.php       # Sprint 4: Dashboards & operational reports
+│   ├── files.php         # Sprint 5: Private file uploads & downloads
+│   ├── office_extras.php # Sprint 5: Correspondence, teams, directory, recaps, population, assistant
+│   ├── platform_extras.php# Sprint 5: FAQs, 4-step setup wizard & user invites
+│   └── imports.php       # Sprint 5: Source connectors, import batches, exports & webhooks
 └── database/
     ├── schema.sql        # MySQL/MariaDB schema (InnoDB, utf8mb4, composite tenant FKs)
     ├── seed.php          # CLI seed script (creates panaji-demo workspace)
     └── migrations/
         ├── sprint2.sql   # Sprint 2 tables (field_visits, tasks, appointments, households...)
         ├── sprint3.sql   # Sprint 3 tables (schemes, blood, jobs, work_profiles...)
-        └── sprint4.sql   # Sprint 4 tables (projects, programmes, notices, campaigns...)
+        ├── sprint4.sql   # Sprint 4 tables (projects, programmes, notices, campaigns...)
+        └── sprint5.sql   # Sprint 5 tables (files, correspondence, faqs, imports, exports...)
 ```
 
 ## Setup (XAMPP)
@@ -54,6 +59,7 @@ api/
    C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint2.sql
    C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint3.sql
    C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint4.sql
+   C:\xampp\mysql\bin\mysql.exe -u root < api\database\migrations\sprint5.sql
    ```
 3. Run the seed script:
    ```powershell

@@ -29,6 +29,10 @@ require_once __DIR__ . '/routes/programmes.php';
 require_once __DIR__ . '/routes/notices.php';
 require_once __DIR__ . '/routes/communications.php';
 require_once __DIR__ . '/routes/reports.php';
+require_once __DIR__ . '/routes/files.php';
+require_once __DIR__ . '/routes/office_extras.php';
+require_once __DIR__ . '/routes/platform_extras.php';
+require_once __DIR__ . '/routes/imports.php';
 
 // Global CORS & preflight handling
 send_cors_headers();
@@ -150,6 +154,8 @@ if (match_route('PATCH', '/v1/cases/([^/]+)', $method, $path, $m)) { handle_upda
 // Public Website Intake & Tracking (no login required)
 if (match_route('GET', '/v1/public/([^/]+)/home', $method, $path, $m)) { handle_public_home($m[1]); }
 if (match_route('GET', '/v1/public/([^/]+)/forms/cases/options', $method, $path, $m)) { handle_public_case_options($m[1]); }
+if (match_route('GET', '/v1/public/([^/]+)/cases', $method, $path, $m)) { json_error(405, 'method_not_allowed', 'Use POST to submit a public request.'); }
+if (match_route('GET', '/v1/public/([^/]+)/content/([a-z-]+)', $method, $path, $m)) { handle_public_content_list($m[1], $m[2]); }
 if (match_route('POST', '/v1/public/([^/]+)/cases', $method, $path, $m)) { handle_public_create_case($m[1]); }
 if (match_route('POST', '/v1/public/([^/]+)/case-tracking', $method, $path, $m)) { handle_public_track_case($m[1]); }
 
@@ -256,7 +262,58 @@ if (match_route('POST', '/v1/delivery-simulations', $method, $path, $m)) { handl
 if (match_route('GET', '/v1/delivery-attempts', $method, $path, $m)) { handle_list_delivery_attempts(); }
 
 // Sprint 4: Dashboards & Reports
+if (match_route('GET', '/v1/reports/exports', $method, $path, $m)) { handle_list_report_exports(); }
+if (match_route('POST', '/v1/reports/exports', $method, $path, $m)) { handle_create_report_export(); }
 if (match_route('GET', '/v1/dashboard/([a-z]+)', $method, $path, $m)) { handle_get_dashboard($m[1]); }
 if (match_route('GET', '/v1/reports/([a-z-]+)', $method, $path, $m)) { handle_get_report($m[1]); }
+
+// Sprint 5: Files
+if (match_route('POST', '/v1/files', $method, $path, $m)) { handle_create_file(); }
+if (match_route('POST', '/v1/files/([^/]+)/complete', $method, $path, $m)) { handle_complete_file($m[1]); }
+if (match_route('GET', '/v1/files/([^/]+)/download', $method, $path, $m)) { handle_download_file($m[1]); }
+if (match_route('GET', '/v1/files/([^/]+)', $method, $path, $m)) { handle_get_file($m[1]); }
+
+// Sprint 5: Correspondence, Team Units, Directory, Recaps, Population, Identity Review & Assistant
+if (match_route('GET', '/v1/correspondence', $method, $path, $m)) { handle_list_correspondence(); }
+if (match_route('POST', '/v1/correspondence', $method, $path, $m)) { handle_create_correspondence(); }
+if (match_route('GET', '/v1/team-units', $method, $path, $m)) { handle_list_team_units(); }
+if (match_route('POST', '/v1/team-units', $method, $path, $m)) { handle_create_team_unit(); }
+if (match_route('GET', '/v1/directory', $method, $path, $m)) { handle_list_directory(); }
+if (match_route('POST', '/v1/directory', $method, $path, $m)) { handle_create_directory(); }
+if (match_route('GET', '/v1/programme-recaps', $method, $path, $m)) { handle_list_programme_recaps(); }
+if (match_route('POST', '/v1/programme-recaps', $method, $path, $m)) { handle_create_programme_recap(); }
+if (match_route('GET', '/v1/population', $method, $path, $m)) { handle_get_population(); }
+if (match_route('GET', '/v1/wards/([^/]+)/population', $method, $path, $m)) { handle_get_ward_population($m[1]); }
+if (match_route('POST', '/v1/residents/([^/]+)/identity-review', $method, $path, $m)) { handle_resident_identity_review($m[1]); }
+if (match_route('GET', '/v1/assistant-drafts', $method, $path, $m)) { handle_list_assistant_drafts(); }
+if (match_route('POST', '/v1/assistant-drafts/generate', $method, $path, $m)) { handle_generate_assistant_draft(); }
+if (match_route('POST', '/v1/assistant-drafts/([^/]+)/review', $method, $path, $m)) { handle_review_assistant_draft($m[1]); }
+
+// Sprint 5: Platform FAQs, 4-Step Setup Wizard & User Invites
+if (match_route('GET', '/v1/faqs', $method, $path, $m)) { handle_list_public_faqs(); }
+if (match_route('GET', '/v1/platform/faqs', $method, $path, $m)) { handle_list_platform_faqs(); }
+if (match_route('POST', '/v1/platform/faqs', $method, $path, $m)) { handle_create_platform_faq(); }
+if (match_route('POST', '/v1/platform/faqs/([^/]+)/publication', $method, $path, $m)) { handle_publish_platform_faq($m[1]); }
+if (match_route('GET', '/v1/platform/workspace-setups', $method, $path, $m)) { handle_list_workspace_setups(); }
+if (match_route('POST', '/v1/platform/workspace-setups', $method, $path, $m)) { handle_create_workspace_setup(); }
+if (match_route('PATCH', '/v1/platform/workspace-setups/([^/]+)', $method, $path, $m)) { handle_update_workspace_setup($m[1]); }
+if (match_route('POST', '/v1/user-invites', $method, $path, $m)) { handle_create_user_invite(); }
+if (match_route('POST', '/v1/user-invites/accept', $method, $path, $m)) { handle_accept_user_invite(); }
+
+// Sprint 5: Data Feeds, Import Batches & Webhooks
+if (match_route('GET', '/v1/source-connectors', $method, $path, $m)) { handle_list_source_connectors(); }
+if (match_route('POST', '/v1/source-connectors', $method, $path, $m)) { handle_create_source_connector(); }
+if (match_route('GET', '/v1/import-batches', $method, $path, $m)) { handle_list_import_batches(); }
+if (match_route('POST', '/v1/import-batches', $method, $path, $m)) { handle_create_import_batch(); }
+if (match_route('GET', '/v1/import-batches/([^/]+)/rows', $method, $path, $m)) { handle_list_import_rows($m[1]); }
+if (match_route('POST', '/v1/import-batches/([^/]+)/decision', $method, $path, $m)) { handle_decide_import_batch($m[1]); }
+if (match_route('POST', '/v1/import-batches/([^/]+)/apply', $method, $path, $m)) { handle_apply_import_batch($m[1]); }
+if (match_route('POST', '/v1/webhooks/([a-z0-9_-]+)', $method, $path, $m)) { handle_webhook_receive($m[1]); }
+
+// /v1/me/* citizen shortcut aliases
+if (match_route('GET', '/v1/me/requests', $method, $path, $m)) { handle_list_cases(); }
+if (match_route('GET', '/v1/me/appointments', $method, $path, $m)) { handle_list_appointments(); }
+if (match_route('GET', '/v1/me/household', $method, $path, $m)) { handle_list_family_connections(); }
+if (match_route('GET', '/v1/me/job-applications', $method, $path, $m)) { handle_list_job_applications(); }
 
 json_error(404, 'not_found', "Route not found: $method $path");
