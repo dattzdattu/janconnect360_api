@@ -1,0 +1,38 @@
+/* Keep transitions short and leave them off when the device requests reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .loginPage .authFrame, .mobileEntry .mobile-scene, .hubHero, .publicHero {
+    animation: jan-enter 360ms ease-out both;
+  }
+
+  .page-banner, .mobile-menu[open] nav {
+    animation: jan-enter 200ms ease-out both;
+  }
+
+  .mobileEntry .authForm {
+    animation: jan-enter 280ms ease-out both;
+  }
+
+  .btn, .iconbtn, .navlink, .bottomnav a {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .meter i {
+    transform-origin: left center;
+    animation: jan-meter 420ms ease-out both;
+  }
+}
+
+@keyframes jan-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes jan-meter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appcard, .btn, .iconbtn, .navlink, .bottomnav a { transition: none; }
+  .appcard:hover { transform: none; }
+}

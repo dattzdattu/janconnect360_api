@@ -1,0 +1,12 @@
+.shell>.side+div{min-width:0}
+.shell .page{max-width:1440px;margin-inline:auto;padding-inline:clamp(14px,2.15vw,34px);box-sizing:border-box}
+@media(min-width:1600px){.shell .page{margin-inline:auto;padding-inline:clamp(19px,2.25vw,36px)}}
+@media(max-width:760px){.shell .page{padding-inline:13px}}
+.editorbox{display:grid;gap:9px;border:1px solid var(--line);border-radius:11px;min-width:0;background:#fff;overflow:hidden}
+.editorbox label{padding:0 11px}.editorbar{padding:7px;background:#f6effa;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.editorbar .btn{padding:5px 9px;min-height:32px;font-size:.83rem}.editorbox textarea{min-height:220px;resize:vertical;line-height:1.55}
+.task-preview{background:#fcfaff;padding:10px 14px;border-top:1px solid var(--line);overflow-wrap:anywhere}.taskbody p,.taskbody ul,.taskbody ol{margin:.35rem 0 .7rem}.taskbody h3{margin:.65rem 0 .35rem}.taskbody li{margin:.28rem 0}.taskbody code{background:#eee6f6;padding:1px 3px;border-radius:3px}
+.community-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+.community-cards .card{display:grid;align-content:space-between;gap:8px}.native-data{overflow-wrap:anywhere}
+.community-tabs{width:100%;min-width:0;flex-wrap:wrap}
+.shell .side .section-caption{font-size:.72rem}.shell .side .navlink .icon{width:17px;height:17px}

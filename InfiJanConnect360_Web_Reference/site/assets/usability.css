@@ -1,0 +1,21 @@
+.shell .page{padding-inline:clamp(17px,2.4vw,37px)}
+.shell>.side+div,.page,.content,.content>.stack,.card,.report-controls,.report-controls label{min-width:0}
+.report-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:9px;margin:0}
+.report-controls select,.report-controls input,.report-controls button{min-width:0;max-width:100%;width:100%}
+.report-tabs{width:100%;min-width:0;flex-wrap:wrap;justify-content:flex-start}
+.report-tabs a{flex:0 1 auto;max-width:100%;overflow-wrap:anywhere}
+.mobile-menu{display:inline-block}.mobile-menu summary{width:max-content;cursor:pointer;list-style:none}.mobile-menu summary::-webkit-details-marker{display:none}
+.mobile-menu[open]{position:absolute;z-index:5;right:12px;top:calc(100% - 2px);padding:0}
+.mobile-menu[open] summary{margin-left:auto}
+.mobile-menu nav{display:grid;min-width:175px;box-shadow:0 8px 25px #38234b33;background:white;border:1px solid var(--line);border-radius:12px;padding:7px}
+.mobile-menu .navlink{color:#462263;margin:0;padding:7px 9px}.mobile-menu .navlink[aria-current=page]{background:#f1e8f8;color:#392053}
+.mobile .topbar{position:relative;z-index:6}.mobile .page{padding-top:10px}
+.mobile .headerTools{margin-left:auto}
+.embed-wrap{ width:min(100%,680px);overflow:hidden;border-radius:12px;background:#f5eef8;border:1px solid var(--line); }
+.embed-wrap summary{padding:10px 13px;font-size:.9rem;color:#472478;cursor:pointer;font-weight:650}.embed-wrap iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#1e0f2c}
+.recap-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.recap-gallery figure{margin:0;min-width:0}.recap-gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:9px;background:#eee3fa}.recap-gallery figcaption{font-size:.78rem;margin-top:4px}
+.wizard-steps{display:flex;gap:6px;flex-wrap:wrap;margin:0}.wizard-steps>span{padding:7px 10px;border-radius:999px;background:#eee6f6;color:#563c6b;font-size:.85rem}.wizard-steps>span[aria-current=step]{background:#54278f;color:white;font-weight:750}
+.faqEntry{padding:11px 0;border-bottom:1px solid var(--line)}.faqEntry:last-child{border:0}.faqEntry summary{cursor:pointer;font-weight:700;color:#43295f}.faqEntry p{margin-top:8px;white-space:pre-wrap}
+@media(max-width:1050px){.report-controls{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:470px){.shell .page{padding-inline:13px}.report-controls{grid-template-columns:minmax(0,1fr)}.mobile .topbar{padding-inline:10px}.mobile .headerTools .btn{padding:5px 6px}}
