@@ -48,7 +48,6 @@ function handle_create_file()
             json_error(422, 'invalid_mime', 'File type is not allowed. Permitted: JPEG, PNG, WebP, PDF, CSV, TXT.');
         }
 
-        $id = generate_uuid();
         $ext = pathinfo($f['name'], PATHINFO_EXTENSION);
         $safe_ext = preg_replace('/[^a-zA-Z0-9]/', '', strtolower($ext));
         $object_key = bin2hex(random_bytes(16)) . ($safe_ext !== '' ? '.' . $safe_ext : '');
@@ -59,12 +58,13 @@ function handle_create_file()
         $digest = hash_file('sha256', $dest);
 
         $pdo->prepare(
-            "INSERT INTO files (id, workspace_id, uploaded_by_user_id, object_key, original_name, mime_type, byte_count, purpose, digest, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'clean')"
+            "INSERT INTO files (workspace_id, uploaded_by_user_id, object_key, original_name, mime_type, byte_count, purpose, digest, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'clean')"
         )->execute(array(
-            $id, $auth['workspace_id'], $auth['user_id'], $object_key,
+            $auth['workspace_id'], $auth['user_id'], $object_key,
             substr(basename($f['name']), 0, 200), $mime, (int) $f['size'], substr($purpose, 0, 64), $digest,
         ));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'file.upload', 'file', $id, 'success', array(
             'purpose' => $purpose, 'mime' => $mime, 'bytes' => (int) $f['size'],
         ));

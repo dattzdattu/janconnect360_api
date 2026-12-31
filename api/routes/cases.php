@@ -237,25 +237,25 @@ function handle_create_case()
 
     $idem = check_idempotency($pdo, $auth['workspace_id'], $auth['user_id'], 'case.create', $input);
 
-    $case_id = generate_uuid();
     $ref = generate_ref('REQ');
 
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
             "INSERT INTO cases
-             (id, workspace_id, reference, title, category_id, ward_id, intake_id, landmark, previous_case_id,
+             (workspace_id, reference, title, category_id, ward_id, intake_id, landmark, previous_case_id,
               preferred_channel, description, priority, resident_id, owner_user_id, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received')"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received')"
         )->execute(array(
-            $case_id, $auth['workspace_id'], $ref, $title, $category_id, $ward_id, $intake_id,
+            $auth['workspace_id'], $ref, $title, $category_id, $ward_id, $intake_id,
             $landmark, $previous_case_id, $preferred_channel, $description, $priority, $resident_id, $owner_user_id,
         ));
+        $case_id = (int) $pdo->lastInsertId();
 
         $pdo->prepare(
-            "INSERT INTO case_updates (id, workspace_id, case_id, actor_user_id, event_type, from_status, to_status, visibility, note)
-             VALUES (?, ?, ?, ?, 'received', NULL, 'received', 'requester', ?)"
-        )->execute(array(generate_uuid(), $auth['workspace_id'], $case_id, $auth['user_id'], "Request received with reference $ref."));
+            "INSERT INTO case_updates (workspace_id, case_id, actor_user_id, event_type, from_status, to_status, visibility, note)
+             VALUES (?, ?, ?, 'received', NULL, 'received', 'requester', ?)"
+        )->execute(array($auth['workspace_id'], $case_id, $auth['user_id'], "Request received with reference $ref."));
 
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'case.create', 'case', $case_id, 'success', array(
             'reference' => $ref, 'ward_id' => $ward_id,
@@ -498,9 +498,9 @@ function handle_transition_case($id)
         ));
 
         $pdo->prepare(
-            "INSERT INTO case_updates (id, workspace_id, case_id, actor_user_id, event_type, from_status, to_status, visibility, note)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        )->execute(array(generate_uuid(), $auth['workspace_id'], $id, $auth['user_id'], $event_type, $from, $to, $visibility, $note));
+            "INSERT INTO case_updates (workspace_id, case_id, actor_user_id, event_type, from_status, to_status, visibility, note)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        )->execute(array($auth['workspace_id'], $id, $auth['user_id'], $event_type, $from, $to, $visibility, $note));
 
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'case.' . $action, 'case', $id, 'success', array(
             'from' => $from, 'to' => $to,
@@ -576,9 +576,9 @@ function handle_bulk_assign_cases()
                  WHERE workspace_id = ? AND id = ?"
             )->execute(array($owner_user_id, $follow_up, $auth['workspace_id'], $cid));
             $pdo->prepare(
-                "INSERT INTO case_updates (id, workspace_id, case_id, actor_user_id, event_type, from_status, to_status, visibility, note)
-                 VALUES (?, ?, ?, ?, 'assigned', ?, 'assigned', 'internal', 'Assigned via bulk assignment.')"
-            )->execute(array(generate_uuid(), $auth['workspace_id'], $cid, $auth['user_id'], $c['status']));
+                "INSERT INTO case_updates (workspace_id, case_id, actor_user_id, event_type, from_status, to_status, visibility, note)
+                 VALUES (?, ?, ?, 'assigned', ?, 'assigned', 'internal', 'Assigned via bulk assignment.')"
+            )->execute(array($auth['workspace_id'], $cid, $auth['user_id'], $c['status']));
         }
         $results[] = array('id' => $cid, 'reference' => $c['reference'], 'ok' => true, 'action' => $preview ? 'eligible' : 'assigned');
     }
@@ -626,17 +626,17 @@ function handle_case_feedback($id)
         json_error(422, 'invalid_field', 'Validation failed.', $errors);
     }
 
-    $fb_id = generate_uuid();
     try {
         $pdo->beginTransaction();
         $pdo->prepare(
-            "INSERT INTO case_feedback (id, workspace_id, case_id, resident_id, rating, comment)
-             VALUES (?, ?, ?, ?, ?, ?)"
-        )->execute(array($fb_id, $auth['workspace_id'], $id, $auth['resident_id'], $rating, $comment));
+            "INSERT INTO case_feedback (workspace_id, case_id, resident_id, rating, comment)
+             VALUES (?, ?, ?, ?, ?)"
+        )->execute(array($auth['workspace_id'], $id, $auth['resident_id'], $rating, $comment));
+        $fb_id = (int) $pdo->lastInsertId();
         $pdo->prepare(
-            "INSERT INTO case_updates (id, workspace_id, case_id, actor_user_id, event_type, visibility, note)
-             VALUES (?, ?, ?, ?, 'feedback', 'requester', ?)"
-        )->execute(array(generate_uuid(), $auth['workspace_id'], $id, $auth['user_id'], "Citizen submitted feedback: $rating/5."));
+            "INSERT INTO case_updates (workspace_id, case_id, actor_user_id, event_type, visibility, note)
+             VALUES (?, ?, ?, 'feedback', 'requester', ?)"
+        )->execute(array($auth['workspace_id'], $id, $auth['user_id'], "Citizen submitted feedback: $rating/5."));
         $pdo->commit();
     } catch (PDOException $e) {
         $pdo->rollBack();

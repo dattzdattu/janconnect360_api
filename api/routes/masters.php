@@ -109,13 +109,13 @@ function handle_create_master()
     }
 
     $pdo = get_db();
-    $id = generate_uuid();
     try {
         $pdo->beginTransaction();
         $pdo->prepare(
-            "INSERT INTO master_values (id, workspace_id, kind, code, label, active, internal_note, settings)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-        )->execute(array($id, $auth['workspace_id'], $kind, $code, $label, $active, $note, json_encode($settings)));
+            "INSERT INTO master_values (workspace_id, kind, code, label, active, internal_note, settings)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
+        )->execute(array($auth['workspace_id'], $kind, $code, $label, $active, $note, json_encode($settings)));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'master.create', 'master_value', $id, 'success', array(
             'kind' => $kind, 'code' => $code,
         ));
@@ -195,13 +195,12 @@ function handle_create_master_label()
     }
 
     $pdo = get_db();
-    $id = generate_uuid();
     try {
         $pdo->prepare(
-            "INSERT INTO master_labels (id, workspace_id, master_value_id, locale, label)
-             VALUES (?, ?, ?, ?, ?)
+            "INSERT INTO master_labels (workspace_id, master_value_id, locale, label)
+             VALUES (?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE label = VALUES(label), row_version = row_version + 1"
-        )->execute(array($id, $auth['workspace_id'], $master_value_id, $locale, $label));
+        )->execute(array($auth['workspace_id'], $master_value_id, $locale, $label));
     } catch (PDOException $e) {
         json_error(422, 'wrong_scope', 'Invalid master_value_id for this workspace.');
     }

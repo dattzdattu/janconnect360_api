@@ -11,11 +11,11 @@ USE `janconnect360`;
 -- ----------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS `projects` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
     `title` VARCHAR(160) NOT NULL,
-    `department_id` CHAR(36) NOT NULL,
-    `ward_id` CHAR(36) NOT NULL,
+    `department_id` INT UNSIGNED NOT NULL,
+    `ward_id` INT UNSIGNED NOT NULL,
     `status` ENUM('planned', 'approved', 'in_progress', 'blocked', 'completed', 'cancelled') NOT NULL DEFAULT 'planned',
     `target_on` DATE NOT NULL,
     `completion_pct` TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `projects` (
     `details` TEXT NOT NULL,
     `point_geojson` JSON NULL,
     `public_status` ENUM('private', 'published', 'withdrawn') NOT NULL DEFAULT 'private',
-    `file_id` CHAR(36) NULL,
+    `file_id` INT UNSIGNED NULL,
     `row_version` INT UNSIGNED NOT NULL DEFAULT 1,
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
@@ -42,9 +42,9 @@ CREATE TABLE IF NOT EXISTS `projects` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `project_progress` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
-    `project_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
+    `project_id` INT UNSIGNED NOT NULL,
     `inspection_on` DATE NOT NULL,
     `completion_pct` TINYINT UNSIGNED NOT NULL,
     `status` ENUM('planned', 'approved', 'in_progress', 'blocked', 'completed', 'cancelled') NOT NULL,
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS `project_progress` (
     `evidence_note` TEXT NOT NULL,
     `public_summary` VARCHAR(2000) NULL,
     `publication_status` ENUM('private', 'pending', 'published', 'withdrawn') NOT NULL DEFAULT 'private',
-    `file_id` CHAR(36) NULL,
+    `file_id` INT UNSIGNED NULL,
     `row_version` INT UNSIGNED NOT NULL DEFAULT 1,
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
@@ -67,14 +67,14 @@ CREATE TABLE IF NOT EXISTS `project_progress` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `development_plans` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
     `horizon` ENUM('years_1_5', 'years_6_15', 'years_16_50') NOT NULL,
     `title` VARCHAR(160) NOT NULL,
     `start_year` SMALLINT UNSIGNED NOT NULL,
     `end_year` SMALLINT UNSIGNED NOT NULL,
-    `ward_id` CHAR(36) NULL,
-    `project_id` CHAR(36) NULL,
+    `ward_id` INT UNSIGNED NULL,
+    `project_id` INT UNSIGNED NULL,
     `indicator` VARCHAR(160) NULL,
     `summary` VARCHAR(4000) NOT NULL,
     `status` ENUM('draft', 'approved', 'published', 'archived') NOT NULL DEFAULT 'draft',
@@ -93,11 +93,11 @@ CREATE TABLE IF NOT EXISTS `development_plans` (
 -- ----------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS `programmes` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
     `title` VARCHAR(160) NOT NULL,
     `programme_area` VARCHAR(120) NOT NULL,
-    `ward_id` CHAR(36) NOT NULL,
+    `ward_id` INT UNSIGNED NOT NULL,
     `status` ENUM('draft', 'scheduled', 'open', 'completed', 'cancelled', 'archived') NOT NULL DEFAULT 'draft',
     `event_on` DATE NOT NULL,
     `start_time` TIME NULL,
@@ -106,11 +106,11 @@ CREATE TABLE IF NOT EXISTS `programmes` (
     `registration_count` INT UNSIGNED NOT NULL DEFAULT 0,
     `attendance_count` INT UNSIGNED NOT NULL DEFAULT 0,
     `organiser` VARCHAR(160) NULL,
-    `category_id` CHAR(36) NOT NULL,
+    `category_id` INT UNSIGNED NOT NULL,
     `youtube_url` VARCHAR(2048) NULL,
     `details` TEXT NOT NULL,
     `public_status` ENUM('private', 'published', 'withdrawn') NOT NULL DEFAULT 'private',
-    `file_id` CHAR(36) NULL,
+    `file_id` INT UNSIGNED NULL,
     `row_version` INT UNSIGNED NOT NULL DEFAULT 1,
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
@@ -123,10 +123,10 @@ CREATE TABLE IF NOT EXISTS `programmes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `programme_participants` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
-    `programme_id` CHAR(36) NOT NULL,
-    `resident_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
+    `programme_id` INT UNSIGNED NOT NULL,
+    `resident_id` INT UNSIGNED NOT NULL,
     `status` ENUM('registered', 'waitlisted', 'attended', 'no_show', 'cancelled') NOT NULL DEFAULT 'registered',
     `checked_in_at` DATETIME(3) NULL,
     `row_version` INT UNSIGNED NOT NULL DEFAULT 1,
@@ -143,11 +143,11 @@ CREATE TABLE IF NOT EXISTS `programme_participants` (
 -- ----------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS `notices` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
     `title` VARCHAR(160) NOT NULL,
     `category` VARCHAR(64) NOT NULL,
-    `ward_id` CHAR(36) NULL,
+    `ward_id` INT UNSIGNED NULL,
     `locale` VARCHAR(20) NOT NULL DEFAULT 'en',
     `publish_at` DATETIME(3) NOT NULL,
     `repeat_rule` ENUM('none', 'daily', 'weekly', 'monthly') NOT NULL DEFAULT 'none',
@@ -166,9 +166,9 @@ CREATE TABLE IF NOT EXISTS `notices` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `notice_translations` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
-    `notice_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
+    `notice_id` INT UNSIGNED NOT NULL,
     `locale` VARCHAR(20) NOT NULL,
     `title` VARCHAR(160) NOT NULL,
     `message` TEXT NOT NULL,
@@ -181,9 +181,9 @@ CREATE TABLE IF NOT EXISTS `notice_translations` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `notice_occurrences` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
-    `notice_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
+    `notice_id` INT UNSIGNED NOT NULL,
     `occurs_at` DATETIME(3) NOT NULL,
     `status` ENUM('pending', 'published', 'skipped', 'cancelled') NOT NULL DEFAULT 'pending',
     `row_version` INT UNSIGNED NOT NULL DEFAULT 1,
@@ -196,10 +196,10 @@ CREATE TABLE IF NOT EXISTS `notice_occurrences` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `notification_reads` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
-    `notice_occurrence_id` CHAR(36) NOT NULL,
-    `user_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
+    `notice_occurrence_id` INT UNSIGNED NOT NULL,
+    `user_id` INT UNSIGNED NOT NULL,
     `read_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_nr_user_occ` (`workspace_id`, `notice_occurrence_id`, `user_id`),
@@ -212,17 +212,17 @@ CREATE TABLE IF NOT EXISTS `notification_reads` (
 -- ----------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS `campaigns` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
     `title` VARCHAR(160) NOT NULL,
-    `ward_id` CHAR(36) NULL,
+    `ward_id` INT UNSIGNED NULL,
     `locale` VARCHAR(20) NOT NULL DEFAULT 'en',
     `channels` JSON NOT NULL,
     `whatsapp_template` VARCHAR(100) NULL,
     `scheduled_at` DATETIME(3) NOT NULL,
     `notice_type` VARCHAR(64) NOT NULL,
-    `programme_id` CHAR(36) NULL,
-    `project_id` CHAR(36) NULL,
+    `programme_id` INT UNSIGNED NULL,
+    `project_id` INT UNSIGNED NULL,
     `service_url` VARCHAR(2048) NULL,
     `message` TEXT NOT NULL,
     `status` ENUM('draft', 'approved', 'scheduled', 'sending', 'completed', 'cancelled') NOT NULL DEFAULT 'draft',
@@ -237,10 +237,10 @@ CREATE TABLE IF NOT EXISTS `campaigns` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `delivery_attempts` (
-    `id` CHAR(36) NOT NULL,
-    `workspace_id` CHAR(36) NOT NULL,
-    `campaign_id` CHAR(36) NULL,
-    `resident_id` CHAR(36) NULL,
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `workspace_id` INT UNSIGNED NOT NULL,
+    `campaign_id` INT UNSIGNED NULL,
+    `resident_id` INT UNSIGNED NULL,
     `channel` ENUM('email', 'sms', 'whatsapp', 'in_app') NOT NULL,
     `mode` ENUM('simulation', 'production') NOT NULL DEFAULT 'simulation',
     `scenario` VARCHAR(64) NULL,

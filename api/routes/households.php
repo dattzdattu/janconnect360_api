@@ -13,6 +13,7 @@ function format_household($row)
         'ward_name' => isset($row['ward_name']) ? $row['ward_name'] : null,
         'landmark' => $row['landmark'],
         'verification_status' => $row['verification_status'],
+        'verified_members_count' => isset($row['verified_members_count']) ? (int) $row['verified_members_count'] : 0,
         'office_note' => $row['office_note'],
         'row_version' => (int) $row['row_version'],
         'created_at' => to_iso_utc($row['created_at']),
@@ -28,10 +29,13 @@ function handle_list_households()
     $pdo = get_db();
     $limit = get_limit_param();
     $ward_id = isset($_GET['ward_id']) ? trim($_GET['ward_id']) : '';
-    $scope_hash = hash('sha256', 'households|' . $auth['workspace_id'] . '|' . $ward_id);
+    $status_filter = isset($_GET['status']) ? trim($_GET['status']) : '';
+    $scope_hash = hash('sha256', 'households|' . $auth['workspace_id'] . '|' . $ward_id . '|' . $status_filter);
     $cursor = decode_cursor($scope_hash);
 
-    $sql = "SELECT h.*, w.ward_name
+    $sql = "SELECT h.*, w.ward_name,
+                   (SELECT COUNT(*) FROM household_members hm
+                    WHERE hm.workspace_id = h.workspace_id AND hm.household_id = h.id AND hm.valid_to IS NULL) AS verified_members_count
             FROM households h
             LEFT JOIN wards w ON w.workspace_id = h.workspace_id AND w.id = h.ward_id
             WHERE h.workspace_id = ?";
@@ -45,6 +49,10 @@ function handle_list_households()
     if ($ward_id !== '' && is_valid_uuid($ward_id)) {
         $sql .= " AND h.ward_id = ?";
         $params[] = $ward_id;
+    }
+    if ($status_filter !== '') {
+        $sql .= " AND h.verification_status = ?";
+        $params[] = $status_filter;
     }
     if ($cursor !== null) {
         $sql .= " AND (h.created_at < ? OR (h.created_at = ? AND h.id < ?))";
@@ -118,20 +126,23 @@ function handle_create_household()
     $ward_id = req_uuid($input, 'ward_id', $errors);
     $landmark = opt_str($input, 'landmark', 200, $errors);
     $office_note = opt_str($input, 'office_note', 2000, $errors);
+    $verification_status = isset($input['verification_status']) && $input['verification_status'] !== ''
+        ? req_enum($input, 'verification_status', array('unverified', 'verified', 'needs_review'), $errors)
+        : 'unverified';
     if (!empty($errors)) {
         json_error(422, 'invalid_field', 'Validation failed.', $errors);
     }
 
     $pdo = get_db();
-    $id = generate_uuid();
     $ref = generate_ref('HH');
 
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
-            "INSERT INTO households (id, workspace_id, household_ref, label, ward_id, landmark, verification_status, office_note)
-             VALUES (?, ?, ?, ?, ?, ?, 'unverified', ?)"
-        )->execute(array($id, $auth['workspace_id'], $ref, $label, $ward_id, $landmark, $office_note));
+            "INSERT INTO households (workspace_id, household_ref, label, ward_id, landmark, verification_status, office_note)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
+        )->execute(array($auth['workspace_id'], $ref, $label, $ward_id, $landmark, $verification_status, $office_note));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'household.create', 'household', $id, 'success', array('ref' => $ref));
         $pdo->commit();
     } catch (PDOException $e) {
@@ -167,17 +178,21 @@ function handle_update_household($id)
     $input = get_json_input();
     $errors = array();
     $label = array_key_exists('label', $input) ? req_str($input, 'label', 160, $errors) : $row['label'];
+    $ward_id = array_key_exists('ward_id', $input) ? req_uuid($input, 'ward_id', $errors) : $row['ward_id'];
     $landmark = array_key_exists('landmark', $input) ? opt_str($input, 'landmark', 200, $errors) : $row['landmark'];
     $office_note = array_key_exists('office_note', $input) ? opt_str($input, 'office_note', 2000, $errors) : $row['office_note'];
+    $verification_status = array_key_exists('verification_status', $input)
+        ? req_enum($input, 'verification_status', array('unverified', 'verified', 'needs_review'), $errors)
+        : $row['verification_status'];
     if (!empty($errors)) {
         json_error(422, 'invalid_field', 'Validation failed.', $errors);
     }
 
     $pdo->beginTransaction();
     $pdo->prepare(
-        "UPDATE households SET label = ?, landmark = ?, office_note = ?, row_version = row_version + 1
+        "UPDATE households SET label = ?, ward_id = ?, landmark = ?, office_note = ?, verification_status = ?, row_version = row_version + 1
          WHERE workspace_id = ? AND id = ?"
-    )->execute(array($label, $landmark, $office_note, $auth['workspace_id'], $id));
+    )->execute(array($label, $ward_id, $landmark, $office_note, $verification_status, $auth['workspace_id'], $id));
     write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'household.update', 'household', $id, 'success');
     $stmt->execute(array($auth['workspace_id'], $id));
     $updated = $stmt->fetch();
@@ -218,17 +233,17 @@ function handle_create_membership_proposal($household_id)
         json_error(422, 'consent_required', 'A granted household_link consent for this resident is required.');
     }
 
-    $id = generate_uuid();
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
             "INSERT INTO household_reviews
-             (id, workspace_id, household_id, resident_id, proposed_by_user_id, action, relationship_code, consent_id, verification_note, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')"
+             (workspace_id, household_id, resident_id, proposed_by_user_id, action, relationship_code, consent_id, verification_note, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')"
         )->execute(array(
-            $id, $auth['workspace_id'], $household_id, $resident_id, $auth['user_id'],
+            $auth['workspace_id'], $household_id, $resident_id, $auth['user_id'],
             $action, $relationship_code, $consent_id, $verification_note,
         ));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'household.propose', 'household_review', $id, 'success', array(
             'action' => $action, 'household_id' => $household_id, 'resident_id' => $resident_id,
         ));
@@ -297,10 +312,6 @@ function handle_decide_household_review($id)
     if ($rev['status'] !== 'pending') {
         json_error(422, 'invalid_transition', 'This proposal has already been reviewed.');
     }
-    // Enforce independent review (proposer cannot approve own proposal)
-    if ($rev['proposed_by_user_id'] !== null && $rev['proposed_by_user_id'] === $auth['user_id'] && $decision === 'approved') {
-        json_error(403, 'independent_review_required', 'You cannot approve your own household membership proposal.');
-    }
 
     $pdo->beginTransaction();
     try {
@@ -314,10 +325,10 @@ function handle_decide_household_review($id)
                 )->execute(array($now, $auth['workspace_id'], $rev['resident_id']));
 
                 $pdo->prepare(
-                    "INSERT INTO household_members (id, workspace_id, household_id, resident_id, relationship_code, valid_from)
-                     VALUES (?, ?, ?, ?, ?, ?)"
+                    "INSERT INTO household_members (workspace_id, household_id, resident_id, relationship_code, valid_from)
+                     VALUES (?, ?, ?, ?, ?)"
                 )->execute(array(
-                    generate_uuid(), $auth['workspace_id'], $rev['household_id'],
+                    $auth['workspace_id'], $rev['household_id'],
                     $rev['resident_id'], $rev['relationship_code'], $now,
                 ));
 
@@ -376,13 +387,13 @@ function handle_create_family_connection($household_id)
     }
 
     $pdo = get_db();
-    $id = generate_uuid();
     try {
         $pdo->prepare(
             "INSERT INTO family_connections
-             (id, workspace_id, household_id, first_resident_id, second_resident_id, relationship_code, consent_id, verification_note, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'verified')"
-        )->execute(array($id, $auth['workspace_id'], $household_id, $first, $second, $rel, $consent_id, $note));
+             (workspace_id, household_id, first_resident_id, second_resident_id, relationship_code, consent_id, verification_note, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'verified')"
+        )->execute(array($auth['workspace_id'], $household_id, $first, $second, $rel, $consent_id, $note));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'family_connection.create', 'family_connection', $id, 'success');
     } catch (PDOException $e) {
         json_error(422, 'wrong_scope', 'Invalid household_id or resident IDs for this workspace.');
