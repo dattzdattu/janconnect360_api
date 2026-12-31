@@ -41,12 +41,12 @@ function handle_create_geography()
     }
 
     $pdo = get_db();
-    $id = generate_uuid();
     try {
         $pdo->prepare(
-            "INSERT INTO geography_nodes (id, workspace_id, parent_id, node_type, code, name, active)
-             VALUES (?, ?, ?, ?, ?, ?, ?)"
-        )->execute(array($id, $auth['workspace_id'], $parent_id, $node_type, $code, $name, $active));
+            "INSERT INTO geography_nodes (workspace_id, parent_id, node_type, code, name, active)
+             VALUES (?, ?, ?, ?, ?, ?)"
+        )->execute(array($auth['workspace_id'], $parent_id, $node_type, $code, $name, $active));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'geography.create', 'geography_node', $id, 'success', array(
             'node_type' => $node_type, 'code' => $code,
         ));
@@ -126,12 +126,12 @@ function handle_create_ward()
         json_error(422, 'invalid_field', 'geography_id must reference a geography node of type ward.');
     }
 
-    $id = generate_uuid();
     try {
         $pdo->prepare(
-            "INSERT INTO wards (id, workspace_id, geography_id, ward_code, ward_name, service_zone, population_total, household_total)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-        )->execute(array($id, $auth['workspace_id'], $geography_id, $ward_code, $ward_name, $service_zone, $pop, $hh));
+            "INSERT INTO wards (workspace_id, geography_id, ward_code, ward_name, service_zone, population_total, household_total)
+             VALUES (?, ?, ?, ?, ?, ?, ?)"
+        )->execute(array($auth['workspace_id'], $geography_id, $ward_code, $ward_name, $service_zone, $pop, $hh));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'ward.create', 'ward', $id, 'success', array('ward_code' => $ward_code));
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') {
@@ -152,16 +152,42 @@ function handle_list_polling_parts()
     require_permission($auth, 'geo.read');
 
     $pdo = get_db();
-    $sql = "SELECT * FROM polling_parts WHERE workspace_id = ?";
+    $sql = "SELECT pp.*, w.ward_code, w.ward_name
+            FROM polling_parts pp
+            LEFT JOIN wards w ON w.id = pp.ward_id AND w.workspace_id = pp.workspace_id
+            WHERE pp.workspace_id = ?";
     $params = array($auth['workspace_id']);
     if (isset($_GET['ward_id']) && is_valid_uuid($_GET['ward_id'])) {
-        $sql .= " AND ward_id = ?";
+        $sql .= " AND pp.ward_id = ?";
         $params[] = $_GET['ward_id'];
     }
-    $sql .= " ORDER BY part_code ASC LIMIT 200";
+    $sql .= " ORDER BY pp.part_code ASC LIMIT 200";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     json_response(200, array('items' => $stmt->fetchAll(), 'next_cursor' => null));
+}
+
+function handle_get_polling_part($id)
+{
+    $auth = require_auth();
+    require_permission($auth, 'geo.read');
+    if (!is_valid_uuid($id)) {
+        json_error(404, 'not_found', 'Polling station not found.');
+    }
+
+    $pdo = get_db();
+    $stmt = $pdo->prepare(
+        "SELECT pp.*, w.ward_code, w.ward_name
+         FROM polling_parts pp
+         LEFT JOIN wards w ON w.id = pp.ward_id AND w.workspace_id = pp.workspace_id
+         WHERE pp.workspace_id = ? AND pp.id = ? LIMIT 1"
+    );
+    $stmt->execute(array($auth['workspace_id'], $id));
+    $row = $stmt->fetch();
+    if (!$row) {
+        json_error(404, 'not_found', 'Polling station not found.');
+    }
+    json_response(200, $row, $row['row_version']);
 }
 
 function handle_create_polling_part()
@@ -172,22 +198,46 @@ function handle_create_polling_part()
 
     $input = get_json_input();
     $errors = array();
-    $geography_id = req_uuid($input, 'geography_id', $errors);
+    $geography_id = opt_uuid($input, 'geography_id', $errors);
     $ward_id = req_uuid($input, 'ward_id', $errors);
     $part_code = strtoupper(req_str($input, 'part_code', 40, $errors));
     $booth_name = req_str($input, 'booth_name', 160, $errors);
-    $eligible_total = isset($input['eligible_total']) ? max(0, (int) $input['eligible_total']) : null;
+    $eligible_total = isset($input['eligible_total']) ? max(0, (int) $input['eligible_total']) : 0;
+    $village_city = opt_str($input, 'village_city', 120, $errors);
+    $taluka = opt_str($input, 'taluka', 120, $errors);
+    $district = opt_str($input, 'district', 120, $errors);
+    $state = opt_str($input, 'state', 120, $errors);
+    $pin = opt_str($input, 'pin', 6, $errors);
+    $station_address = opt_str($input, 'station_address', 255, $errors);
     if (!empty($errors)) {
         json_error(422, 'invalid_field', 'Validation failed.', $errors);
     }
 
     $pdo = get_db();
-    $id = generate_uuid();
+    if (!$geography_id) {
+        $wstmt = $pdo->prepare("SELECT geography_id FROM wards WHERE workspace_id = ? AND id = ? LIMIT 1");
+        $wstmt->execute(array($auth['workspace_id'], $ward_id));
+        $wrow = $wstmt->fetch();
+        if (!$wrow) {
+            json_error(422, 'invalid_field', 'Selected ward does not exist.');
+        }
+        $pdo->prepare(
+            "INSERT INTO geography_nodes (workspace_id, parent_id, node_type, code, name, active)
+             VALUES (?, ?, 'polling_part', ?, ?, 1)"
+        )->execute(array($auth['workspace_id'], $wrow['geography_id'], $part_code, $booth_name));
+        $geography_id = (int) $pdo->lastInsertId();
+    }
+
     try {
         $pdo->prepare(
-            "INSERT INTO polling_parts (id, workspace_id, geography_id, ward_id, part_code, booth_name, eligible_total, active)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 1)"
-        )->execute(array($id, $auth['workspace_id'], $geography_id, $ward_id, $part_code, $booth_name, $eligible_total));
+            "INSERT INTO polling_parts
+             (workspace_id, geography_id, ward_id, part_code, booth_name, village_city, taluka, district, state, pin, station_address, eligible_total, active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)"
+        )->execute(array(
+            $auth['workspace_id'], $geography_id, $ward_id, $part_code, $booth_name,
+            $village_city, $taluka, $district, $state, $pin, $station_address, $eligible_total
+        ));
+        $id = (int) $pdo->lastInsertId();
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') {
             json_error(409, 'duplicate', 'Polling part code already exists or references are invalid.');
@@ -199,4 +249,78 @@ function handle_create_polling_part()
     $stmt->execute(array($auth['workspace_id'], $id));
     $row = $stmt->fetch();
     json_response(201, $row, $row['row_version']);
+}
+
+function handle_update_polling_part($id)
+{
+    $auth = require_auth();
+    require_permission($auth, 'geo.write');
+    require_active_workspace($auth);
+    if (!is_valid_uuid($id)) {
+        json_error(404, 'not_found', 'Polling station not found.');
+    }
+
+    $pdo = get_db();
+    $stmt = $pdo->prepare("SELECT * FROM polling_parts WHERE workspace_id = ? AND id = ? LIMIT 1");
+    $stmt->execute(array($auth['workspace_id'], $id));
+    $existing = $stmt->fetch();
+    if (!$existing) {
+        json_error(404, 'not_found', 'Polling station not found.');
+    }
+
+    $input = get_json_input();
+    $errors = array();
+    $sets = array();
+    $params = array();
+
+    if (array_key_exists('ward_id', $input)) {
+        $wid = req_uuid($input, 'ward_id', $errors);
+        $sets[] = 'ward_id = ?';
+        $params[] = $wid;
+    }
+    if (array_key_exists('part_code', $input)) {
+        $sets[] = 'part_code = ?';
+        $params[] = strtoupper(req_str($input, 'part_code', 40, $errors));
+    }
+    if (array_key_exists('booth_name', $input)) {
+        $sets[] = 'booth_name = ?';
+        $params[] = req_str($input, 'booth_name', 160, $errors);
+    }
+    foreach (array('village_city' => 120, 'taluka' => 120, 'district' => 120, 'state' => 120, 'pin' => 6, 'station_address' => 255) as $f => $len) {
+        if (array_key_exists($f, $input)) {
+            $sets[] = "$f = ?";
+            $params[] = opt_str($input, $f, $len, $errors);
+        }
+    }
+    if (array_key_exists('eligible_total', $input)) {
+        $sets[] = 'eligible_total = ?';
+        $params[] = max(0, (int) $input['eligible_total']);
+    }
+    if (array_key_exists('active', $input)) {
+        $sets[] = 'active = ?';
+        $params[] = !empty($input['active']) ? 1 : 0;
+    }
+    if (!empty($errors)) {
+        json_error(422, 'invalid_field', 'Validation failed.', $errors);
+    }
+    if (empty($sets)) {
+        json_response(200, $existing, $existing['row_version']);
+    }
+
+    $sets[] = 'row_version = row_version + 1';
+    $params[] = $auth['workspace_id'];
+    $params[] = $id;
+    try {
+        $pdo->prepare("UPDATE polling_parts SET " . implode(', ', $sets) . " WHERE workspace_id = ? AND id = ?")->execute($params);
+    } catch (PDOException $e) {
+        if ($e->getCode() === '23000') {
+            json_error(409, 'duplicate', 'Polling part code already exists.');
+        }
+        throw $e;
+    }
+
+    $stmt = $pdo->prepare("SELECT * FROM polling_parts WHERE workspace_id = ? AND id = ?");
+    $stmt->execute(array($auth['workspace_id'], $id));
+    $row = $stmt->fetch();
+    json_response(200, $row, $row['row_version']);
 }

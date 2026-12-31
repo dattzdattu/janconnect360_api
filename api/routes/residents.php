@@ -14,17 +14,27 @@ function format_resident($row)
         'ward_id' => $row['ward_id'],
         'polling_part_id' => $row['polling_part_id'],
         'polling_part_label' => isset($row['polling_part_label']) ? $row['polling_part_label'] : null,
+        'section_name' => isset($row['section_name']) ? $row['section_name'] : null,
+        'village_city' => isset($row['village_city']) ? $row['village_city'] : null,
+        'taluka' => isset($row['taluka']) ? $row['taluka'] : null,
+        'district' => isset($row['district']) ? $row['district'] : null,
+        'state' => isset($row['state']) ? $row['state'] : null,
+        'booth_pin' => isset($row['booth_pin']) ? $row['booth_pin'] : null,
         'preferred_locale' => $row['preferred_locale'],
         'status' => $row['status'],
         'owner_user_id' => $row['owner_user_id'],
         'gender_code' => $row['gender_code'],
+        'relation_type' => isset($row['relation_type']) ? $row['relation_type'] : null,
+        'relative_name' => isset($row['relative_name']) ? $row['relative_name'] : null,
         'gender_self' => $row['gender_self'],
         'date_of_birth' => $row['date_of_birth'],
+        'age' => isset($row['age']) && $row['age'] !== null ? (int) $row['age'] : null,
         'anniversary_date' => $row['anniversary_date'],
         'age_band' => $row['age_band'],
         'blood_group' => $row['blood_group'],
         'accessibility_note' => $row['accessibility_note'],
         'address' => $row['address'],
+        'house_number' => isset($row['house_number']) ? $row['house_number'] : null,
         'pin' => $row['pin'],
         'mobile' => $row['mobile'],
         'email' => $row['email'],
@@ -49,12 +59,14 @@ function handle_list_residents()
     $pdo = get_db();
     $limit = get_limit_param();
     $ward_id = isset($_GET['ward_id']) ? trim($_GET['ward_id']) : '';
+    $polling_part_id = isset($_GET['polling_part_id']) ? trim($_GET['polling_part_id']) : '';
     $status_filter = isset($_GET['status']) ? trim($_GET['status']) : '';
     $q = isset($_GET['q']) ? trim($_GET['q']) : '';
-    $scope_hash = hash('sha256', 'residents|' . $auth['workspace_id'] . '|' . $ward_id . '|' . $status_filter . '|' . $q);
+    $scope_hash = hash('sha256', 'residents|' . $auth['workspace_id'] . '|' . $ward_id . '|' . $polling_part_id . '|' . $status_filter . '|' . $q);
     $cursor = decode_cursor($scope_hash);
 
-    $sql = "SELECT r.*, CONCAT(p.part_code, ' · ', p.booth_name) AS polling_part_label
+    $sql = "SELECT r.*, CONCAT(p.part_code, ' · ', p.booth_name) AS polling_part_label,
+                   p.village_city, p.taluka, p.district, p.state, p.pin AS booth_pin
             FROM residents r
             LEFT JOIN polling_parts p ON p.workspace_id = r.workspace_id AND p.id = r.polling_part_id
             WHERE r.workspace_id = ?";
@@ -78,6 +90,10 @@ function handle_list_residents()
     if ($ward_id !== '' && is_valid_uuid($ward_id)) {
         $sql .= " AND r.ward_id = ?";
         $params[] = $ward_id;
+    }
+    if ($polling_part_id !== '' && is_valid_uuid($polling_part_id)) {
+        $sql .= " AND r.polling_part_id = ?";
+        $params[] = $polling_part_id;
     }
     if ($q !== '') {
         $sql .= " AND (r.display_name LIKE ? OR r.resident_ref LIKE ? OR r.mobile LIKE ?)";
@@ -121,7 +137,13 @@ function handle_get_resident($id)
     }
 
     $pdo = get_db();
-    $stmt = $pdo->prepare("SELECT * FROM residents WHERE workspace_id = ? AND id = ? LIMIT 1");
+    $stmt = $pdo->prepare(
+        "SELECT r.*, CONCAT(p.part_code, ' · ', p.booth_name) AS polling_part_label,
+                p.village_city, p.taluka, p.district, p.state, p.pin AS booth_pin
+         FROM residents r
+         LEFT JOIN polling_parts p ON p.workspace_id = r.workspace_id AND p.id = r.polling_part_id
+         WHERE r.workspace_id = ? AND r.id = ? LIMIT 1"
+    );
     $stmt->execute(array($auth['workspace_id'], $id));
     $row = $stmt->fetch();
     if (!$row || !can_access_record_scope($auth, $row['ward_id'], $row['owner_user_id'], $row['id'])) {
@@ -174,6 +196,14 @@ function handle_create_resident()
         $gender_code = req_enum($input, 'gender_code', array('female', 'male', 'nonbinary', 'self_described', 'undisclosed'), $errors);
     }
     $gender_self = opt_str($input, 'gender_self', 120, $errors);
+    $section_name = opt_str($input, 'section_name', 160, $errors);
+    $house_number = opt_str($input, 'house_number', 60, $errors);
+    $relation_type = null;
+    if (isset($input['relation_type']) && $input['relation_type'] !== null && $input['relation_type'] !== '') {
+        $relation_type = req_enum($input, 'relation_type', array('father', 'husband', 'mother', 'other'), $errors);
+    }
+    $relative_name = opt_str($input, 'relative_name', 160, $errors);
+    $age = (isset($input['age']) && $input['age'] !== null && $input['age'] !== '') ? max(0, min(150, (int) $input['age'])) : null;
     $dob = opt_str($input, 'date_of_birth', 10, $errors);
     $anniversary_date = opt_str($input, 'anniversary_date', 10, $errors);
     $age_band = null;
@@ -212,15 +242,15 @@ function handle_create_resident()
         $pdo->beginTransaction();
         $pdo->prepare(
             "INSERT INTO residents
-             (workspace_id, resident_ref, display_name, ward_id, polling_part_id, preferred_locale,
-              status, owner_user_id, gender_code, gender_self, date_of_birth, anniversary_date, age_band,
-              blood_group, accessibility_note, address, pin, mobile, email, emergency_name, emergency_phone,
+             (workspace_id, resident_ref, display_name, ward_id, polling_part_id, section_name, preferred_locale,
+              status, owner_user_id, gender_code, relation_type, relative_name, gender_self, date_of_birth, age, anniversary_date, age_band,
+              blood_group, accessibility_note, address, house_number, pin, mobile, email, emergency_name, emergency_phone,
               identity_status, epic_number, aadhaar_last4, photo_file_id, office_note)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )->execute(array(
-            $auth['workspace_id'], $ref, $display_name, $ward_id, $polling_part_id, $preferred_locale,
-            $status, $owner_user_id, $gender_code, $gender_self, $dob, $anniversary_date, $age_band,
-            $blood_group, $accessibility_note, $address, $pin, $mobile, $email, $emergency_name, $emergency_phone,
+            $auth['workspace_id'], $ref, $display_name, $ward_id, $polling_part_id, $section_name, $preferred_locale,
+            $status, $owner_user_id, $gender_code, $relation_type, $relative_name, $gender_self, $dob, $age, $anniversary_date, $age_band,
+            $blood_group, $accessibility_note, $address, $house_number, $pin, $mobile, $email, $emergency_name, $emergency_phone,
             $identity_status, $epic_number, $aadhaar_last4, $photo_file_id, $office_note,
         ));
         $id = (int) $pdo->lastInsertId();
@@ -250,7 +280,13 @@ function handle_update_resident($id)
 
     $expected_version = get_if_match_version(true);
     $pdo = get_db();
-    $stmt = $pdo->prepare("SELECT * FROM residents WHERE workspace_id = ? AND id = ? LIMIT 1");
+    $stmt = $pdo->prepare(
+        "SELECT r.*, CONCAT(p.part_code, ' · ', p.booth_name) AS polling_part_label,
+                p.village_city, p.taluka, p.district, p.state, p.pin AS booth_pin
+         FROM residents r
+         LEFT JOIN polling_parts p ON p.workspace_id = r.workspace_id AND p.id = r.polling_part_id
+         WHERE r.workspace_id = ? AND r.id = ? LIMIT 1"
+    );
     $stmt->execute(array($auth['workspace_id'], $id));
     $row = $stmt->fetch();
     if (!$row || !can_access_record_scope($auth, $row['ward_id'], $row['owner_user_id'], $row['id'])) {
@@ -275,6 +311,19 @@ function handle_update_resident($id)
             : null;
     }
     $gender_self = array_key_exists('gender_self', $input) ? opt_str($input, 'gender_self', 120, $errors) : $row['gender_self'];
+    $section_name = array_key_exists('section_name', $input) ? opt_str($input, 'section_name', 160, $errors) : $row['section_name'];
+    $house_number = array_key_exists('house_number', $input) ? opt_str($input, 'house_number', 60, $errors) : $row['house_number'];
+    $relation_type = $row['relation_type'];
+    if (array_key_exists('relation_type', $input)) {
+        $relation_type = ($input['relation_type'] !== null && $input['relation_type'] !== '')
+            ? req_enum($input, 'relation_type', array('father', 'husband', 'mother', 'other'), $errors)
+            : null;
+    }
+    $relative_name = array_key_exists('relative_name', $input) ? opt_str($input, 'relative_name', 160, $errors) : $row['relative_name'];
+    $age = $row['age'];
+    if (array_key_exists('age', $input)) {
+        $age = ($input['age'] !== null && $input['age'] !== '') ? max(0, min(150, (int) $input['age'])) : null;
+    }
     $dob = array_key_exists('date_of_birth', $input) ? opt_str($input, 'date_of_birth', 10, $errors) : $row['date_of_birth'];
     $anniversary_date = array_key_exists('anniversary_date', $input) ? opt_str($input, 'anniversary_date', 10, $errors) : $row['anniversary_date'];
     $age_band = $row['age_band'];
@@ -309,16 +358,16 @@ function handle_update_resident($id)
     $pdo->beginTransaction();
     $pdo->prepare(
         "UPDATE residents
-         SET display_name = ?, ward_id = ?, polling_part_id = ?, preferred_locale = ?, owner_user_id = ?,
-             gender_code = ?, gender_self = ?, date_of_birth = ?, anniversary_date = ?, age_band = ?,
-             blood_group = ?, accessibility_note = ?, mobile = ?, email = ?, address = ?, pin = ?,
+         SET display_name = ?, ward_id = ?, polling_part_id = ?, section_name = ?, preferred_locale = ?, owner_user_id = ?,
+             gender_code = ?, relation_type = ?, relative_name = ?, gender_self = ?, date_of_birth = ?, age = ?, anniversary_date = ?, age_band = ?,
+             blood_group = ?, accessibility_note = ?, mobile = ?, email = ?, address = ?, house_number = ?, pin = ?,
              emergency_name = ?, emergency_phone = ?, identity_status = ?, epic_number = ?, aadhaar_last4 = ?,
              photo_file_id = ?, office_note = ?, status = ?, row_version = row_version + 1
          WHERE workspace_id = ? AND id = ?"
     )->execute(array(
-        $display_name, $ward_id, $polling_part_id, $preferred_locale, $owner_user_id,
-        $gender_code, $gender_self, $dob, $anniversary_date, $age_band,
-        $blood_group, $accessibility_note, $mobile, $email, $address, $pin,
+        $display_name, $ward_id, $polling_part_id, $section_name, $preferred_locale, $owner_user_id,
+        $gender_code, $relation_type, $relative_name, $gender_self, $dob, $age, $anniversary_date, $age_band,
+        $blood_group, $accessibility_note, $mobile, $email, $address, $house_number, $pin,
         $emergency_name, $emergency_phone, $identity_status, $epic_number, $aadhaar_last4,
         $photo_file_id, $office_note, $status, $auth['workspace_id'], $id
     ));

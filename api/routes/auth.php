@@ -44,8 +44,8 @@ function handle_auth_login()
                     w.slug AS ws_slug, w.name AS ws_name, w.status AS ws_status,
                     w.default_locale AS ws_default_locale, w.timezone AS ws_timezone
              FROM users u
-             INNER JOIN workspaces w ON w.id = u.workspace_id
-             WHERE u.email = ? AND w.status <> 'archived'
+             LEFT JOIN workspaces w ON w.id = u.workspace_id
+             WHERE u.email = ? AND (w.id IS NULL OR w.status <> 'archived')
              LIMIT 1"
         );
         $stmt->execute(array($email));
@@ -54,23 +54,27 @@ function handle_auth_login()
             json_error(401, 'invalid_credentials', 'Invalid email or password.');
         }
         $ws = array(
-            'id' => $row['workspace_id'],
-            'slug' => $row['ws_slug'],
-            'name' => $row['ws_name'],
-            'status' => $row['ws_status'],
-            'default_locale' => $row['ws_default_locale'],
-            'timezone' => $row['ws_timezone'],
+            'id' => $row['workspace_id'] !== null ? (int) $row['workspace_id'] : null,
+            'slug' => $row['ws_slug'] ?: 'platform',
+            'name' => $row['ws_name'] ?: 'Platform Administration',
+            'status' => $row['ws_status'] ?: 'active',
+            'default_locale' => $row['ws_default_locale'] ?: 'en',
+            'timezone' => $row['ws_timezone'] ?: 'Asia/Kolkata',
         );
         $user = $row;
     }
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
-        write_audit($pdo, $ws['id'], $user ? $user['id'] : null, 'auth.login', 'session', null, 'denied', array('reason' => 'bad_credentials'));
+        if ($ws['id']) {
+            write_audit($pdo, $ws['id'], $user ? $user['id'] : null, 'auth.login', 'session', null, 'denied', array('reason' => 'bad_credentials'));
+        }
         json_error(401, 'invalid_credentials', 'Invalid email or password.');
     }
 
     if ($user['status'] !== 'active') {
-        write_audit($pdo, $ws['id'], $user['id'], 'auth.login', 'session', null, 'denied', array('reason' => 'user_inactive'));
+        if ($ws['id']) {
+            write_audit($pdo, $ws['id'], $user['id'], 'auth.login', 'session', null, 'denied', array('reason' => 'user_inactive'));
+        }
         json_error(403, 'user_inactive', 'Your account is not active.');
     }
 
@@ -101,15 +105,27 @@ function handle_auth_login()
         'exp' => $exp,
     ));
 
-    write_audit($pdo, $ws['id'], $user['id'], 'auth.login', 'session', $session_id, 'success', array());
+    if ($ws['id']) {
+        write_audit($pdo, $ws['id'], $user['id'], 'auth.login', 'session', $session_id, 'success', array());
+    }
 
-    $gstmt = $pdo->prepare(
-        "SELECT role_code, scope, ward_id FROM role_grants
-         WHERE workspace_id = ? AND user_id = ? AND status = 'active'
-           AND effective_at <= UTC_TIMESTAMP()
-           AND (expires_at IS NULL OR expires_at > UTC_TIMESTAMP())"
-    );
-    $gstmt->execute(array($ws['id'], $user['id']));
+    if ($ws['id'] === null) {
+        $gstmt = $pdo->prepare(
+            "SELECT role_code, scope, ward_id FROM role_grants
+             WHERE workspace_id IS NULL AND user_id = ? AND status = 'active'
+               AND effective_at <= UTC_TIMESTAMP()
+               AND (expires_at IS NULL OR expires_at > UTC_TIMESTAMP())"
+        );
+        $gstmt->execute(array($user['id']));
+    } else {
+        $gstmt = $pdo->prepare(
+            "SELECT role_code, scope, ward_id FROM role_grants
+             WHERE workspace_id = ? AND user_id = ? AND status = 'active'
+               AND effective_at <= UTC_TIMESTAMP()
+               AND (expires_at IS NULL OR expires_at > UTC_TIMESTAMP())"
+        );
+        $gstmt->execute(array($ws['id'], $user['id']));
+    }
     $grants = $gstmt->fetchAll();
 
     json_response(200, array(

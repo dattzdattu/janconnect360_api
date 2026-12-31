@@ -25,6 +25,18 @@
     </a>
 
     <div class="side-section">Administration</div>
+    <a href="<?= $base ?>frontend/modules/workspaces/list.php" class="navlink <?= $active === 'workspaces' ? 'active' : '' ?>">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9v2m6-2v2m-6 4v2m6-2v2"/></svg>
+      <span>Constituencies</span>
+    </a>
+    <a href="<?= $base ?>frontend/modules/imports/electoral_roll.php" class="navlink <?= $active === 'imports' ? 'active' : '' ?>">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+      <span>Electoral Roll Import</span>
+    </a>
+    <a href="<?= $base ?>frontend/modules/polling_stations/list.php" class="navlink <?= $active === 'polling_stations' ? 'active' : '' ?>">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M12 21s-6-5.33-6-10a6 6 0 1112 0c0 4.67-6 10-6 10zm0-7a3 3 0 100-6 3 3 0 000 6z"/></svg>
+      <span>Polling Stations</span>
+    </a>
     <a href="<?= $base ?>frontend/modules/masters/list.php" class="navlink <?= $active === 'masters' ? 'active' : '' ?>">
       <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16m-11-12v4m6 6v4"/></svg>
       <span>Masters</span>

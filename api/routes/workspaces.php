@@ -118,19 +118,19 @@ function handle_create_workspace()
     $pdo = get_db();
     $idem = check_idempotency($pdo, $auth['workspace_id'], $auth['user_id'], 'workspace.create', $input);
 
-    $ws_id = generate_uuid();
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare(
             "INSERT INTO workspaces
-             (id, slug, name, assembly_name, assembly_code, state_name, district_name, local_body,
+             (slug, name, assembly_name, assembly_code, state_name, district_name, local_body,
               representative_name, ward_target, polling_part_target, default_locale, timezone, status, public_enabled)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0)"
         );
         $stmt->execute(array(
-            $ws_id, $slug, $name, $assembly_name, $assembly_code, $state_name, $district_name,
+            $slug, $name, $assembly_name, $assembly_code, $state_name, $district_name,
             $local_body, $rep_name, $ward_target, $pp_target, $default_locale, $timezone,
         ));
+        $ws_id = (int) $pdo->lastInsertId();
 
         // Seed minimal default intake channels and case categories
         $defaults = array(
@@ -145,11 +145,11 @@ function handle_create_workspace()
             array('departments', 'water_dept', 'Water Supply Department'),
         );
         $mstmt = $pdo->prepare(
-            "INSERT INTO master_values (id, workspace_id, kind, code, label, active, settings)
-             VALUES (?, ?, ?, ?, ?, 1, '{}')"
+            "INSERT INTO master_values (workspace_id, kind, code, label, active, settings)
+             VALUES (?, ?, ?, ?, 1, '{}')"
         );
         foreach ($defaults as $d) {
-            $mstmt->execute(array(generate_uuid(), $ws_id, $d[0], $d[1], $d[2]));
+            $mstmt->execute(array($ws_id, $d[0], $d[1], $d[2]));
         }
 
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'workspace.create', 'workspace', $ws_id, 'success', array('slug' => $slug));

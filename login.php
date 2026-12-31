@@ -123,8 +123,13 @@ include __DIR__ . '/frontend/includes/header.php';
         }
 
         var role = JanAuth.getPrimaryRole(res.data.grants);
-        if (JanAuth.getPortalForRole(role) === 'app_only') {
+        var portal = JanAuth.getPortalForRole(role);
+        if (portal === 'app_only') {
           JanValidate.showAlert(form, 'Field staff and citizens use the dedicated mobile app. Please sign in with a web portal account.', 'info');
+          return;
+        }
+        if (!portal) {
+          JanValidate.showAlert(form, 'Your account does not have an active web portal role assigned yet.', 'error');
           return;
         }
 
