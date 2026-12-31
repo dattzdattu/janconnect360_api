@@ -1,0 +1,43 @@
+@font-face{font-family:Jan Devanagari;src:url('./NotoSansDevanagari.ttf') format('truetype');font-display:swap}
+@font-face{font-family:Jan Kannada;src:url('./NotoSansKannada.ttf') format('truetype');font-display:swap}
+:root{font-family:Inter,"Segoe UI",Jan Devanagari,Jan Kannada,system-ui,sans-serif}
+:root:lang(hi),:root:lang(mr),:root:lang(kok){font-family:Jan Devanagari,Inter,"Segoe UI",system-ui,sans-serif}
+:root:lang(kn),:root:lang(tcy){font-family:Jan Kannada,Inter,"Segoe UI",system-ui,sans-serif}
+.hub,.publicLayout{max-width:1570px;margin-inline:auto;padding-inline:clamp(18px,3.7vw,54px)}
+.hubHero{margin-inline:0;border-radius:25px;min-height:clamp(385px,38vw,525px);padding:clamp(30px,5vw,75px);grid-template-columns:minmax(0,1fr) minmax(0,.24fr)}
+.hubHero h1{font-size:clamp(2.35rem,5.1vw,5rem)}
+.hubStats{width:calc(100% - clamp(16px,5vw,92px))}
+.shell{max-width:1630px;margin:0 auto;min-height:100dvh;grid-template-columns:clamp(199px,16vw,233px) minmax(0,1fr)}
+.shell .page{padding:clamp(17px,2.1vw,32px);max-width:1375px;margin-inline:auto}
+.shell .topbar{min-height:63px;gap:8px}
+.content>.stack>form{max-width:950px}
+.content.with-aside{grid-template-columns:minmax(0,1fr) minmax(215px,260px)}
+.title h1{font-size:clamp(1.75rem,3.15vw,2.85rem)}
+.title p{max-width:76ch}
+.mast{margin-bottom:14px}.mast .brand img{width:208px}
+.brand img{filter:brightness(1.21) contrast(1.11) saturate(1.06);mask-image:linear-gradient(to right,transparent,#000 3%,#000 98%,transparent)}
+.mastnav select,.topbar select,.auth-language select{width:auto;max-width:125px;min-height:35px;font-size:.88rem}
+.topbar .headerTools{gap:7px}.headerTools .btn{min-height:35px;padding:6px 9px}.headerTools .iconbtn{min-height:35px;min-width:35px}
+.loginPage{max-width:1335px;margin:0 auto;padding:clamp(12px,3vw,40px);min-height:100dvh;display:grid;align-content:center;gap:12px}
+.authFrame{display:grid;grid-template-columns:minmax(0,1fr) minmax(390px,.86fr);background:#fff;border:1px solid var(--line);border-radius:27px;min-height:660px;overflow:hidden;box-shadow:0 28px 74px #2c143e1c}
+.authScene{position:relative;isolation:isolate;min-width:0;padding:clamp(32px,5vw,67px);display:grid;align-content:end;background:#2b1646;color:#fff}
+.authScene:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#2a163f00 5%,#26153e45 37%,#211232f5 90%),url('./goa.webp') left 26% center/cover}
+.authScene h1{font-size:clamp(2.4rem,5vw,4.8rem);max-width:12ch;line-height:1.04}
+.authScene p{color:#f3e9f8;margin:14px 0 0;max-width:39ch}
+.authForm{padding:clamp(24px,4.2vw,62px);min-width:0;display:grid;align-content:center;gap:15px}
+.authForm h2{font-size:clamp(1.7rem,3vw,2.6rem);margin:0}.authForm .brand{margin-bottom:5px}
+.authForm form{display:grid;gap:12px}.authForm .btn{min-height:43px}.authForm .formActions{gap:7px}.authForm p{max-width:53ch}
+.authMeta{padding-top:10px;border-top:1px solid var(--line)}.authMeta summary{cursor:pointer;color:var(--purple);font-weight:650}
+.auth-language{justify-content:flex-end}.passwordField{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
+.announcement{border-left:4px solid #7547a6}.announcement.unread{background:#faf5ff}.announcement .meta{font-size:.8rem;color:var(--muted)}
+.badgeCount{min-width:18px;height:18px;border-radius:20px;background:#fee6b9;color:#57291a;font-size:.72rem;padding:1px 4px;text-align:center}
+.bottomnav a{font-size:.68rem}.mobile .topbar .headerTools select{width:73px;padding-left:6px}.mobile .topbar .headerTools{gap:4px}.mobile .topbar .brand img{width:124px}
+.ocrProgress{appearance:auto;width:100%;min-height:14px;accent-color:var(--purple)}
+.roll-review td{white-space:normal;font-size:.84rem}.roll-review small{font-size:.78rem}.roll-review .tablewrap{max-height:520px}.roll-review .table th{position:sticky;top:0;z-index:1}
+.staffNavName{white-space:normal;line-height:1.22}.household-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+@media(max-width:1100px){.content.with-aside{grid-template-columns:1fr}.shell{grid-template-columns:195px minmax(0,1fr)}.authFrame{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.shell{display:block}.hubHero{border-radius:17px;margin:0;min-height:410px;grid-template-columns:1fr}.appCard{padding:16px}.authFrame{min-height:0;grid-template-columns:1fr}.authScene{padding:26px;min-height:195px}.authScene h1{max-width:none;font-size:2.17rem}.authScene p{margin-top:7px}.authForm{padding:20px}.auth-language{justify-content:space-between}.publicLayout .mast{gap:7px;min-height:58px;margin-bottom:0}.mast .brand img{width:165px}.shell .page{padding:16px 12px 24px}.publicLayout .page{padding-block:10px 22px}.household-meta{grid-template-columns:1fr}}
+@media(max-width:390px){.authForm .formActions>*{width:100%}.authScene{padding:22px;min-height:174px}.mobile .topbar .brand img{width:109px}.mobile .topbar .headerTools select{width:65px}.mobile .topbar{padding-inline:8px}.topbar .pill{display:none}}
+.authScene:after{background:linear-gradient(180deg,#2a163f08 5%,#26153e48 38%,#211232f7 92%),url('./goa.webp') 60% center/cover}
+.hubHero:after{background:linear-gradient(90deg,#211238 0%,#281447ec 14%,#30184c55 48%,#20123c0b 80%),url('./goa.webp') 63% center/cover}
+@media(max-width:760px){.hubHero:after{background:linear-gradient(90deg,#211238 0%,#281447b9 60%,#30184c7a),url('./goa.webp') 60% center/cover}}

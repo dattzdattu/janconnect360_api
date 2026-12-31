@@ -95,6 +95,7 @@ if (match_route('GET', '/v1/health', $method, $path, $m)) {
 }
 
 // Auth & Session
+if (match_route('GET', '/v1/auth/workspaces', $method, $path, $m)) { handle_auth_workspaces(); }
 if (match_route('POST', '/v1/auth/login', $method, $path, $m)) { handle_auth_login(); }
 if (match_route('GET', '/v1/session', $method, $path, $m)) { handle_get_session(); }
 if (match_route('POST', '/v1/session/workspace', $method, $path, $m)) { handle_switch_workspace(); }
@@ -139,6 +140,7 @@ if (match_route('GET', '/v1/residents', $method, $path, $m)) { handle_list_resid
 if (match_route('POST', '/v1/residents', $method, $path, $m)) { handle_create_resident(); }
 if (match_route('GET', '/v1/residents/([^/]+)', $method, $path, $m)) { handle_get_resident($m[1]); }
 if (match_route('PATCH', '/v1/residents/([^/]+)', $method, $path, $m)) { handle_update_resident($m[1]); }
+if (match_route('GET', '/v1/residents/([^/]+)/consents', $method, $path, $m)) { handle_list_resident_consents($m[1]); }
 if (match_route('POST', '/v1/residents/([^/]+)/consents', $method, $path, $m)) { handle_create_resident_consent($m[1]); }
 
 // Cases / Requests (put /bulk-assign before /{id})

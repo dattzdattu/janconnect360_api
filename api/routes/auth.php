@@ -3,6 +3,13 @@
 // Routes: Auth, Session & Options (Procedural Core PHP)
 // ============================================================================
 
+function handle_auth_workspaces()
+{
+    $pdo = get_db();
+    $stmt = $pdo->query("SELECT id, slug, name FROM workspaces WHERE status = 'active' ORDER BY name ASC");
+    json_response(200, array('items' => $stmt->fetchAll()));
+}
+
 function handle_auth_login()
 {
     $input = get_json_input();
@@ -45,14 +52,12 @@ function handle_auth_login()
     $now = time();
     $exp = $now + $ttl;
     $jti = bin2hex(random_bytes(16));
-    $session_id = generate_uuid();
 
     $sstmt = $pdo->prepare(
-        "INSERT INTO sessions (id, workspace_id, user_id, token_jti, ip_address, user_agent, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)"
+        "INSERT INTO sessions (workspace_id, user_id, token_jti, ip_address, user_agent, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)"
     );
     $sstmt->execute(array(
-        $session_id,
         $ws['id'],
         $user['id'],
         $jti,
@@ -60,6 +65,7 @@ function handle_auth_login()
         isset($_SERVER['HTTP_USER_AGENT']) ? substr($_SERVER['HTTP_USER_AGENT'], 0, 255) : null,
         gmdate('Y-m-d H:i:s', $exp),
     ));
+    $session_id = (int) $pdo->lastInsertId();
 
     $token = jwt_create(array(
         'sub' => $user['id'],
@@ -159,11 +165,10 @@ function handle_switch_workspace()
     $now = time();
     $exp = $now + $ttl;
     $jti = bin2hex(random_bytes(16));
-    $session_id = generate_uuid();
 
     $pdo->prepare(
-        "INSERT INTO sessions (id, workspace_id, user_id, token_jti, expires_at) VALUES (?, ?, ?, ?, ?)"
-    )->execute(array($session_id, $target['id'], $target['user_id'], $jti, gmdate('Y-m-d H:i:s', $exp)));
+        "INSERT INTO sessions (workspace_id, user_id, token_jti, expires_at) VALUES (?, ?, ?, ?)"
+    )->execute(array($target['id'], $target['user_id'], $jti, gmdate('Y-m-d H:i:s', $exp)));
 
     $token = jwt_create(array(
         'sub' => $target['user_id'],

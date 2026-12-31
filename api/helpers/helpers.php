@@ -22,10 +22,13 @@ function generate_uuid()
 
 function is_valid_uuid($val)
 {
-    if (!is_string($val)) {
-        return false;
+    if (is_int($val)) {
+        return $val > 0;
     }
-    return (bool) preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $val);
+    if (is_string($val) && ctype_digit($val)) {
+        return (int) $val > 0;
+    }
+    return false;
 }
 
 // ----------------------------------------------------------------------------
@@ -263,10 +266,10 @@ function req_enum($input, $field, $allowed, &$errors)
 function req_uuid($input, $field, &$errors)
 {
     if (!isset($input[$field]) || !is_valid_uuid($input[$field])) {
-        $errors[$field] = 'Must be a valid UUID.';
-        return '';
+        $errors[$field] = 'Must be a valid ID.';
+        return 0;
     }
-    return strtolower($input[$field]);
+    return (int) $input[$field];
 }
 
 function opt_uuid($input, $field, &$errors)
@@ -275,10 +278,10 @@ function opt_uuid($input, $field, &$errors)
         return null;
     }
     if (!is_valid_uuid($input[$field])) {
-        $errors[$field] = 'Must be a valid UUID.';
+        $errors[$field] = 'Must be a valid ID.';
         return null;
     }
-    return strtolower($input[$field]);
+    return (int) $input[$field];
 }
 
 function make_slug($text)
@@ -344,11 +347,10 @@ function encode_cursor($created_at, $id, $scope_hash)
 function write_audit($pdo, $workspace_id, $actor_user_id, $action, $resource_type, $resource_id, $outcome, $detail = array())
 {
     $stmt = $pdo->prepare(
-        "INSERT INTO audit_events (id, workspace_id, actor_user_id, action, resource_type, resource_id, outcome, correlation_id, detail)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "INSERT INTO audit_events (workspace_id, actor_user_id, action, resource_type, resource_id, outcome, correlation_id, detail)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     );
     $stmt->execute(array(
-        generate_uuid(),
         $workspace_id,
         $actor_user_id,
         $action,
@@ -363,11 +365,10 @@ function write_audit($pdo, $workspace_id, $actor_user_id, $action, $resource_typ
 function write_outbox($pdo, $workspace_id, $event_type, $aggregate_type, $aggregate_id, $dedupe_key, $payload = array())
 {
     $stmt = $pdo->prepare(
-        "INSERT IGNORE INTO outbox_events (id, workspace_id, event_type, aggregate_type, aggregate_id, dedupe_key, payload)
-         VALUES (?, ?, ?, ?, ?, ?, ?)"
+        "INSERT IGNORE INTO outbox_events (workspace_id, event_type, aggregate_type, aggregate_id, dedupe_key, payload)
+         VALUES (?, ?, ?, ?, ?, ?)"
     );
     $stmt->execute(array(
-        generate_uuid(),
         $workspace_id,
         $event_type,
         $aggregate_type,
@@ -412,11 +413,10 @@ function save_idempotency($pdo, $workspace_id, $actor_key, $operation_id, $idem,
     $expires = gmdate('Y-m-d H:i:s', time() + 86400);
     $stmt = $pdo->prepare(
         "INSERT INTO idempotency_records
-         (id, workspace_id, actor_key, operation_id, client_key, request_digest, result_reference, response_status, response_body, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+         (workspace_id, actor_key, operation_id, client_key, request_digest, result_reference, response_status, response_body, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     $stmt->execute(array(
-        generate_uuid(),
         $workspace_id,
         $actor_key,
         $operation_id,
