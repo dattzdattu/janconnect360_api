@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS `users` (
     UNIQUE KEY `uq_users_ws_id` (`workspace_id`, `id`),
     UNIQUE KEY `uq_users_ws_subject` (`workspace_id`, `identity_subject`),
     UNIQUE KEY `uq_users_ws_email` (`workspace_id`, `email`),
+    UNIQUE KEY `uq_users_email` (`email`),
     CONSTRAINT `fk_users_workspace` FOREIGN KEY (`workspace_id`) REFERENCES `workspaces` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
