@@ -157,120 +157,211 @@ function loadWorkspaces() {
   });
 }
 
-function cleanStr(v) {
-  return String(v || '').replace(/^[\s:;|.\-]+|[\s|]+$/g, '').replace(/\s+/g, ' ').trim();
+function cleanStr(value) {
+  return String(value || '').replace(/^[\s:;|.\-]+|[\s|]+$/g, '').replace(/\s+/g, ' ').trim();
 }
 
 function extractCoverMeta(text) {
-  var s = String(text || '').replace(/\r/g, '').replace(/\u00a0/g, ' ');
-  var partMatch = s.match(/\bPart\s*(?:No\.?|Number)?\s*[:.\-]?\s*(\d{1,4})\b/i);
-
-  // Handle "No. and Name of Polling Station : General\n37 - St. Clara High School, Assonora (West Wing)"
+  var value = String(text || '').replace(/\r/g, '').replace(/\u00a0/g, ' ');
+  var partMatch = value.match(/\bPart\s*(?:No\.?|Number)?\s*[:.\-]?\s*(\d{1,4})\b/i);
   var boothName = '';
-  var stBlock = s.match(/No\.?\s*(?:and|&)\s*Name\s+of\s+Polling\s+Station[\s:.\-]*(?:(?:General|Male|Female)\b[\s:.\-]*)?([^\n]+)/i);
-  if (stBlock) {
-    boothName = cleanStr(stBlock[1]);
-  }
+  var stationMatch = value.match(/No\.?\s*(?:and|&)\s*Name\s+of\s+Polling\s+Station[\s:.\-]*(?:(?:General|Male|Female)\b[\s:.\-]*)?([^\n]+)/i);
+  if (stationMatch) boothName = cleanStr(stationMatch[1]);
   if (!boothName || /^(general|male|female|details?)$/i.test(boothName)) {
-    var numberedSt = s.match(/No\.?\s*(?:and|&)\s*Name\s+of\s+Polling\s+Station[\s\S]{0,120}?\b(\d{1,4}\s*[-–]\s*[^\n]+)/i);
-    if (numberedSt) boothName = cleanStr(numberedSt[1]);
+    var numberedStation = value.match(/No\.?\s*(?:and|&)\s*Name\s+of\s+Polling\s+Station[\s\S]{0,160}?\b(\d{1,4}\s*[-\u2013\u2014]\s*[^\n]+)/i);
+    if (numberedStation) boothName = cleanStr(numberedStation[1]);
   }
 
-  var addrMatch = s.match(/Address\s+of\s+Polling\s+Station\s*[:.\-]?\s*\n?\s*([^\n]+)/i);
-  var villageMatch = s.match(/(?:Main\s+Town\s+or\s+Village|Town\s*\/\s*Village|Village\s*\/\s*Town)\s*[:.\-]?\s*([^\n]+)/i);
-  var talukaMatch = s.match(/(?:Taluka|Tehsil|Block|Mandal)\s*[:.\-]?\s*([^\n]+)/i);
-  var distMatch = s.match(/\bDistrict\s*[:.\-]?\s*([^\n]+)/i);
-  var stateMatch = s.match(/\bState\s*[:.\-]?\s*([^\n]+)/i);
-  var pinMatch = s.match(/\bPin\s*Code\s*[:.\-]?\s*(\d{6})\b/i) || s.match(/\b(403\d{3})\b/);
+  var addressMatch = value.match(/Address\s+of\s+Polling\s+Station\s*[:.\-]?\s*\n?\s*([^\n]+)/i);
+  var villageMatch = value.match(/(?:Main\s+Town\s+or\s+Village|Town\s*\/\s*Village|Village\s*\/\s*Town)\s*[:.\-]?\s*([^\n]+)/i);
+  var talukaMatch = value.match(/(?:Taluka|Tehsil|Block|Mandal)\s*[:.\-]?\s*([^\n]+)/i);
+  var districtMatch = value.match(/\bDistrict\s*[:.\-]?\s*([^\n]+)/i);
+  var stateMatch = value.match(/\bState\s*[:.\-]?\s*([^\n]+)/i);
+  var pinMatch = value.match(/\bPin\s*Code\s*[:.\-]?\s*(\d{6})\b/i) || value.match(/\b(403\d{3})\b/);
 
   return {
     part_no: partMatch ? partMatch[1].trim() : '',
     booth_name: boothName,
-    station_address: addrMatch ? cleanStr(addrMatch[1]) : '',
+    station_address: addressMatch ? cleanStr(addressMatch[1]) : '',
     village_city: villageMatch ? cleanStr(villageMatch[1]) : '',
     taluka: talukaMatch ? cleanStr(talukaMatch[1]) : '',
-    district: distMatch ? cleanStr(distMatch[1]) : '',
+    district: districtMatch ? cleanStr(districtMatch[1]) : '',
     state: stateMatch ? cleanStr(stateMatch[1]) : 'Goa',
     pin: pinMatch ? pinMatch[1].trim() : ''
   };
 }
 
 function parseElectorBlock(block, sectionName) {
-  var s = String(block || '').replace(/\r/g, '').replace(/\u00a0/g, ' ');
-  var nameM = s.match(/(?:Elector(?:'s)?\s+)?Name\s*[:;]\s*([^\n]+)/i);
-  var relM = s.match(/(Father|Mother|Husband|Wife|Other)(?:['’]?s)?\s+Name\s*[:;]\s*([^\n]+)/i);
-  var houseM = s.match(/House\s*(?:No\.?|Number)\s*[:;]\s*([^\n]+)/i);
-  var ageM = s.match(/\bAge\s*[:;]\s*(\d{1,3})/i);
-  var genderM = s.match(/\bGender\s*[:;]\s*(Female|Male|Third\s*Gender|Other|F|M)\b/i);
-  var epicM = s.match(/\b([A-Z]{2,3}[0-9]{6,8})\b/) || s.match(/\b([A-Z](?:[ .-]?[A-Z]){2}[ .-]?(?:\d[ .-]?){6,8})\b/);
+  var value = String(block || '').replace(/\r/g, '').replace(/\u00a0/g, ' ');
+  var nameMatch = value.match(/(?:Elector(?:'s)?\s+)?Name\s*[:;]\s*([^\n]+)/i);
+  var relationMatch = value.match(/(Father|Mother|Husband|Wife|Other)(?:['\u2019]?s)?\s+Name\s*[:;]\s*([^\n]+)/i);
+  var houseMatch = value.match(/House\s*(?:No\.?|Number)\s*[:;]\s*([^\n]+)/i);
+  var ageMatch = value.match(/\bAge\s*[:;]\s*(\d{1,3})/i);
+  var genderMatch = value.match(/\bGender\s*[:;]\s*(Female|Male|Third\s*Gender|Other|F|M)\b/i);
+  var epicMatch = value.match(/\b([A-Z]{2,3}[0-9]{6,8})\b/) || value.match(/\b([A-Z](?:[ .-]?[A-Z]){2}[ .-]?(?:\d[ .-]?){6,8})\b/);
 
-  var name = nameM ? cleanStr(nameM[1].split(/\b(?:Father|Mother|Husband|Wife|Other|House|Age|Gender|Photo)\b/i)[0]) : '';
-  var epic = epicM ? epicM[1].replace(/[^A-Z0-9]/g, '') : '';
-  if (!name || (!epic && !houseM && !ageM)) return null;
+  var name = nameMatch ? cleanStr(nameMatch[1].split(/\b(?:Father|Mother|Husband|Wife|Other|House|Age|Gender|Photo)\b/i)[0]) : '';
+  var epic = epicMatch ? epicMatch[1].replace(/[^A-Z0-9]/g, '') : '';
+  if (!name || (!epic && !houseMatch && !ageMatch)) return null;
 
-  var relType = relM ? relM[1].toLowerCase() : '';
-  if (relType === 'wife') relType = 'husband';
-  var relName = relM ? cleanStr(relM[2].split(/\b(?:House|Age|Gender|Photo)\b/i)[0]) : '';
-
-  var gRaw = genderM ? genderM[1].toLowerCase() : '';
-  var gender = 'other';
-  if (gRaw === 'male' || gRaw === 'm') gender = 'male';
-  else if (gRaw === 'female' || gRaw === 'f') gender = 'female';
+  var relationType = relationMatch ? relationMatch[1].toLowerCase() : '';
+  if (relationType === 'wife') relationType = 'husband';
+  var relativeName = relationMatch ? cleanStr(relationMatch[2].split(/\b(?:House|Age|Gender|Photo)\b/i)[0]) : '';
+  var genderValue = genderMatch ? genderMatch[1].toLowerCase() : '';
+  var gender = (genderValue === 'male' || genderValue === 'm') ? 'male' : ((genderValue === 'female' || genderValue === 'f') ? 'female' : 'other');
 
   return {
     name: name,
     epic: epic,
-    relation_type: relType || null,
-    relative_name: relName,
-    house_number: houseM ? cleanStr(houseM[1].split(/\b(?:Age|Gender|Photo)\b/i)[0]) : '',
-    age: ageM ? parseInt(ageM[1], 10) : null,
+    relation_type: relationType || null,
+    relative_name: relativeName,
+    house_number: houseMatch ? cleanStr(houseMatch[1].split(/\b(?:Age|Gender|Photo)\b/i)[0]) : '',
+    age: ageMatch ? parseInt(ageMatch[1], 10) : null,
     gender: gender,
     section_name: sectionName || ''
   };
 }
 
-function extractPageCards(content, viewportWidth) {
-  // Group items by 3 columns so multi-column voter boxes never interleave
+function extractPageCards(content, viewportWidth, viewportHeight) {
   var items = content.items || [];
-  var fullText = items.map(function (x) { return x.str + (x.hasEOL ? '\n' : ' '); }).join('');
-  var secM = fullText.match(/Section\s*(?:No\.?\s*(?:and|&)\s*Name|Name)?\s*[:.\-]?\s*([^\n]+)/i);
-  var sectionName = secM ? cleanStr(secM[1]) : '';
+  var pageHeight = viewportHeight || viewportWidth * 1100 / 778;
+  var xScale = viewportWidth / 778;
+  var yScale = pageHeight / 1100;
+  var headerItems = [];
+  var cardItems = new Map();
 
-  var cols = [[], [], []];
-  var colW = viewportWidth / 3;
-  for (var i = 0; i < items.length; i++) {
-    var it = items[i];
-    if (!it.str || !it.str.trim()) continue;
-    var x = it.transform ? it.transform[4] : 0;
-    var y = it.transform ? it.transform[5] : 0;
-    var c = Math.max(0, Math.min(2, Math.floor(x / colW)));
-    cols[c].push({ str: it.str, x: x, y: y, eol: it.hasEOL });
-  }
+  items.forEach(function (item) {
+    if (!item.str || !item.str.trim()) return;
+    var x = item.transform ? item.transform[4] : 0;
+    var y = item.transform ? item.transform[5] : 0;
+    var yFromTop = pageHeight - y;
+    var scaledX = x / xScale;
+    var scaledY = yFromTop / yScale;
 
+    if (scaledY <= 34) headerItems.push({ str: item.str, x: x, y: y });
+
+    var column = Math.floor((scaledX - 18) / 249);
+    var row = Math.floor((scaledY - 34) / 104);
+    if (column < 0 || column > 2 || row < 0 || row > 9) return;
+
+    var slot = row * 3 + column;
+    if (!cardItems.has(slot)) cardItems.set(slot, []);
+    cardItems.get(slot).push({ str: item.str, x: x, y: y });
+  });
+
+  headerItems.sort(function (left, right) {
+    if (Math.abs(left.y - right.y) > 4 * yScale) return right.y - left.y;
+    return left.x - right.x;
+  });
+  var headerText = '';
+  var headerY = null;
+  headerItems.forEach(function (item) {
+    if (headerY !== null && Math.abs(item.y - headerY) > 4 * yScale) headerText += '\n';
+    else if (headerText && !headerText.endsWith('\n')) headerText += ' ';
+    headerText += item.str;
+    headerY = item.y;
+  });
+
+  var sectionMatch = headerText.match(/Section\s*(?:No\.?\s*(?:and|&)\s*Name|Name)?\s*[:.\-]?\s*([^\n]+)/i);
+  var sectionName = sectionMatch ? cleanStr(sectionMatch[1]) : '';
   var cards = [];
-  for (var cIdx = 0; cIdx < 3; cIdx++) {
-    var colItems = cols[cIdx];
-    if (!colItems.length) continue;
-    colItems.sort(function (a, b) {
-      if (Math.abs(a.y - b.y) > 4) return b.y - a.y;
-      return a.x - b.x;
+  cardItems.forEach(function (slotItems, slot) {
+    slotItems.sort(function (left, right) {
+      if (Math.abs(left.y - right.y) > 4 * yScale) return right.y - left.y;
+      return left.x - right.x;
     });
-    var colText = '';
+    var cardText = '';
     var lastY = null;
-    for (var j = 0; j < colItems.length; j++) {
-      var cur = colItems[j];
-      if (lastY !== null && Math.abs(cur.y - lastY) > 4) colText += '\n';
-      else if (colText && !colText.endsWith('\n')) colText += ' ';
-      colText += cur.str;
-      lastY = cur.y;
-    }
-    var blocks = colText.split(/(?=(?:^|\n)\s*(?:Elector(?:'s)?\s+)?Name\s*[:;])/i);
-    for (var b = 0; b < blocks.length; b++) {
-      var parsed = parseElectorBlock(blocks[b], sectionName);
-      if (parsed) cards.push(parsed);
-    }
+    slotItems.forEach(function (item) {
+      if (lastY !== null && Math.abs(item.y - lastY) > 4 * yScale) cardText += '\n';
+      else if (cardText && !cardText.endsWith('\n')) cardText += ' ';
+      cardText += item.str;
+      lastY = item.y;
+    });
+
+    var card = parseElectorBlock(cardText, sectionName);
+    if (card) cards.push({ slot: slot, row: card });
+  });
+
+  cards.sort(function (left, right) {
+    return left.slot - right.slot;
+  });
+  return cards.map(function (item) { return item.row; });
+}
+
+var tesseractLoadPromise = null;
+
+function loadTesseract() {
+  if (window.Tesseract && typeof window.Tesseract.createWorker === 'function') {
+    return Promise.resolve(window.Tesseract);
   }
-  return cards;
+  if (tesseractLoadPromise) return tesseractLoadPromise;
+
+  tesseractLoadPromise = new Promise(function (resolve, reject) {
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    script.async = true;
+    script.onload = function () {
+      if (window.Tesseract && typeof window.Tesseract.createWorker === 'function') {
+        resolve(window.Tesseract);
+      } else {
+        reject(new Error('OCR library loaded without worker support.'));
+      }
+    };
+    script.onerror = function () {
+      reject(new Error('Could not load browser OCR. Check the internet connection and retry.'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return tesseractLoadPromise;
+}
+
+function extractOcrItems(data, pageHeight) {
+  var words = Array.isArray(data.words) ? data.words.slice() : [];
+  if (!words.length && Array.isArray(data.blocks)) {
+    data.blocks.forEach(function (block) {
+      (block.paragraphs || []).forEach(function (paragraph) {
+        (paragraph.lines || []).forEach(function (line) {
+          (line.words || []).forEach(function (word) { words.push(word); });
+        });
+      });
+    });
+  }
+
+  return words.filter(function (word) {
+    return word && word.text && word.bbox;
+  }).map(function (word) {
+    return {
+      str: word.text,
+      transform: [1, 0, 0, 1, word.bbox.x0, pageHeight - word.bbox.y1],
+      hasEOL: false
+    };
+  });
+}
+
+async function recognizePage(worker, page, pageNumber, pageCount) {
+  var viewport = page.getViewport({ scale: 2 });
+  var canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  var context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Could not render PDF page for in-memory text recognition.');
+
+  try {
+    await page.render({ canvasContext: context, viewport: viewport }).promise;
+    setStatus('Reading citizen text with OCR on page ' + pageNumber + ' of ' + pageCount + '...', false);
+    var result = await worker.recognize(canvas, { preserve_interword_spaces: '1' }, { blocks: true });
+    var content = { items: extractOcrItems(result.data, canvas.height) };
+    var cards = extractPageCards(content, viewport.width, viewport.height);
+    return {
+      cards: cards,
+      text: result.data.text || ''
+    };
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 function renderPreview() {
@@ -300,7 +391,7 @@ function renderPreview() {
     '</tr>';
   }).join('');
 
-  JanUI.renderPagination(previewPager, currentPage, totalPages, extractedRows.length, function (p) {
+  JanUI.renderPagination(previewPager, currentPage, pageSize, extractedRows.length, function (p) {
     currentPage = p;
     renderPreview();
   });
@@ -313,41 +404,101 @@ pdfInput.addEventListener('change', async function () {
   extractedRows = [];
   metaCard.hidden = true;
   previewCard.hidden = true;
-  setStatus('Reading PDF "' + file.name + '"...', false);
+  importBtn.disabled = true;
+  setStatus('Reading embedded PDF text from "' + file.name + '"...', false);
 
+  var task = null;
   try {
-    var buf = await file.arrayBuffer();
-    var task = getDocument({ data: new Uint8Array(buf), useWasm: false, isEvalSupported: false, verbosity: 0, disableFontFace: true });
+    var buffer = await file.arrayBuffer();
+    task = getDocument({
+      data: new Uint8Array(buffer),
+      useWasm: false,
+      isEvalSupported: false,
+      verbosity: 0,
+      disableFontFace: true
+    });
     var pdf = await task.promise;
     var coverMeta = { part_no: '', booth_name: '', station_address: '', village_city: '', taluka: '', district: '', state: 'Goa', pin: '' };
     var allCards = [];
     var seenEpic = new Set();
+    var pagesNeedingOcr = [];
 
-    for (var p = 1; p <= pdf.numPages; p++) {
-      setStatus('Parsing page ' + p + ' of ' + pdf.numPages + '...', false);
-      var page = await pdf.getPage(p);
-      var vp = page.getViewport({ scale: 1 });
+    for (var pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      setStatus('Reading text on page ' + pageNumber + ' of ' + pdf.numPages + '...', false);
+      var page = await pdf.getPage(pageNumber);
+      var viewport = page.getViewport({ scale: 1 });
       var content = await page.getTextContent();
-      var rawText = (content.items || []).map(function (x) { return x.str + (x.hasEOL ? '\n' : ' '); }).join('');
+      var rawText = (content.items || []).map(function (item) {
+        return item.str + (item.hasEOL ? '\n' : ' ');
+      }).join('');
 
-      if (p <= 2) {
-        var m = extractCoverMeta(rawText);
-        Object.keys(m).forEach(function (k) { if (m[k] && !coverMeta[k]) coverMeta[k] = m[k]; });
+      if (pageNumber <= 2) {
+        var pageMeta = extractCoverMeta(rawText);
+        Object.keys(pageMeta).forEach(function (key) {
+          if (pageMeta[key] && !coverMeta[key]) coverMeta[key] = pageMeta[key];
+        });
       }
-      var pageCards = extractPageCards(content, vp.width);
-      for (var i = 0; i < pageCards.length; i++) {
-        var card = pageCards[i];
+
+      var pageCards = extractPageCards(content, viewport.width, viewport.height);
+      if (!pageCards.length) pagesNeedingOcr.push(pageNumber);
+      pageCards.forEach(function (card) {
         if (card.epic) {
-          if (seenEpic.has(card.epic)) continue;
+          if (seenEpic.has(card.epic)) return;
           seenEpic.add(card.epic);
         }
         allCards.push(card);
-      }
+      });
       page.cleanup();
     }
-    await task.destroy();
+
+    if (pagesNeedingOcr.length) {
+      setStatus('Preparing browser OCR for ' + pagesNeedingOcr.length + ' page(s)...', false);
+      var tesseract = await loadTesseract();
+      var ocrWorker = await tesseract.createWorker('eng', 1, {
+        logger: function (message) {
+          if (message.status === 'loading language traineddata' || message.status === 'initializing tesseract') {
+            setStatus('Preparing OCR: ' + message.status + '...', false);
+          }
+        }
+      });
+
+      try {
+        for (var ocrIndex = 0; ocrIndex < pagesNeedingOcr.length; ocrIndex++) {
+          var ocrPageNumber = pagesNeedingOcr[ocrIndex];
+          var ocrPage = await pdf.getPage(ocrPageNumber);
+          try {
+            var ocrResult = await recognizePage(ocrWorker, ocrPage, ocrPageNumber, pdf.numPages);
+            if (ocrPageNumber <= 2) {
+              var ocrMeta = extractCoverMeta(ocrResult.text);
+              Object.keys(ocrMeta).forEach(function (key) {
+                if (ocrMeta[key] && !coverMeta[key]) coverMeta[key] = ocrMeta[key];
+              });
+            }
+            ocrResult.cards.forEach(function (card) {
+              if (card.epic) {
+                if (seenEpic.has(card.epic)) return;
+                seenEpic.add(card.epic);
+              }
+              allCards.push(card);
+            });
+          } finally {
+            ocrPage.cleanup();
+          }
+        }
+      } finally {
+        await ocrWorker.terminate();
+      }
+    }
 
     extractedRows = allCards;
+    await task.destroy();
+    task = null;
+
+    if (!extractedRows.length) {
+      setStatus('No citizen records were recognized. Check that the PDF uses the supported English electoral-roll card layout and try again.', true);
+      return;
+    }
+
     document.getElementById('metaPartNo').value = coverMeta.part_no;
     document.getElementById('metaBoothName').value = coverMeta.booth_name || (coverMeta.part_no ? 'Part ' + coverMeta.part_no : '');
     document.getElementById('metaAddress').value = coverMeta.station_address;
@@ -360,14 +511,22 @@ pdfInput.addEventListener('change', async function () {
     metaCard.hidden = false;
     previewCard.hidden = false;
     previewSummary.textContent = 'Parsed ' + pdf.numPages + ' pages from ' + file.name;
-    setStatus('Extracted ' + extractedRows.length + ' citizens across ' + pdf.numPages + ' pages.', false);
+    setStatus('Extracted ' + extractedRows.length + ' citizens across ' + pdf.numPages + ' pages. Page images were not saved.', false);
     currentPage = 1;
     renderPreview();
   } catch (err) {
-    setStatus('Failed to parse PDF: ' + (err && err.message ? err.message : String(err)), true);
+    if (task) {
+      try {
+        await task.destroy();
+      } catch (destroyError) {
+        // Ignore cleanup errors while reporting the original PDF parsing error.
+      }
+    }
+    setStatus('Failed to read PDF text: ' + (err && err.message ? err.message : String(err)), true);
+  } finally {
+    importBtn.disabled = false;
   }
 });
-
 importBtn.addEventListener('click', function () {
   var wsId = wsSelect.value;
   var partNo = document.getElementById('metaPartNo').value.trim();
@@ -424,4 +583,4 @@ importBtn.addEventListener('click', function () {
 });
 
 document.addEventListener('DOMContentLoaded', loadWorkspaces);
-</script>
+</script>\r\n
