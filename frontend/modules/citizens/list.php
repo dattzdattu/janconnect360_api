@@ -28,6 +28,11 @@ include __DIR__ . '/../../includes/topbar.php';
       </select>
     </div>
     <div class="filter-select">
+      <select id="filterBooth">
+        <option value="">All Polling Stations</option>
+      </select>
+    </div>
+    <div class="filter-select">
       <select id="filterStatus">
         <option value="">All Active Statuses</option>
         <option value="active">Active</option>
@@ -46,14 +51,13 @@ include __DIR__ . '/../../includes/topbar.php';
           <th>Reference</th>
           <th>Name</th>
           <th>Ward</th>
-          <th>Polling Part</th>
-          <th>Language</th>
+          <th>Polling Station</th>
           <th>Status</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody id="citizensTbody">
-        <tr><td colspan="7" class="minor">Loading citizens...</td></tr>
+        <tr><td colspan="6" class="minor">Loading citizens...</td></tr>
       </tbody>
     </table>
   </div>
@@ -67,6 +71,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var pagerEl = document.getElementById('citizensPagination');
   var queryInput = document.getElementById('filterQuery');
   var wardSelect = document.getElementById('filterWard');
+  var boothSelect = document.getElementById('filterBooth');
   var statusSelect = document.getElementById('filterStatus');
   var resetBtn = document.getElementById('resetFilterBtn');
 
@@ -84,6 +89,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }).join('');
     if (window.jQuery) jQuery(wardSelect).trigger('change.select2');
     if (allItems.length) renderPage();
+  });
+
+  JanApi.get('polling-parts').then(function (res) {
+    if (!res.ok || !res.data || !Array.isArray(res.data.items)) return;
+    boothSelect.innerHTML = '<option value="">All Polling Stations</option>' + res.data.items.map(function (p) {
+      return '<option value="' + JanUI.esc(p.id) + '">' + JanUI.esc(p.part_code + ' · ' + p.booth_name) + '</option>';
+    }).join('');
+    if (window.jQuery) jQuery(boothSelect).trigger('change.select2');
   });
 
   function renderPage() {
@@ -108,7 +121,6 @@ document.addEventListener('DOMContentLoaded', function () {
         '<td><strong>' + JanUI.esc(r.display_name) + '</strong></td>' +
         '<td>' + JanUI.esc(wardMap[r.ward_id] || r.ward_id || '-') + '</td>' +
         '<td>' + JanUI.esc(r.polling_part_label || '-') + '</td>' +
-        '<td><code>' + JanUI.esc(r.preferred_locale || 'en') + '</code></td>' +
         '<td>' + JanUI.pill(r.status) + '</td>' +
         '<td><div class="actions">' +
           '<a class="btn small" href="view.php?id=' + encodeURIComponent(r.id) + '">View</a>' +
@@ -148,9 +160,11 @@ document.addEventListener('DOMContentLoaded', function () {
     var qs = ['limit=100'];
     var q = queryInput.value.trim();
     var wd = wardSelect.value;
+    var pp = boothSelect.value;
     var st = statusSelect.value;
     if (q) qs.push('q=' + encodeURIComponent(q));
     if (wd) qs.push('ward_id=' + encodeURIComponent(wd));
+    if (pp) qs.push('polling_part_id=' + encodeURIComponent(pp));
     if (st) qs.push('status=' + encodeURIComponent(st));
 
     tbody.innerHTML = '<tr><td colspan="7" class="minor">Loading...</td></tr>';
@@ -172,9 +186,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (window.jQuery) {
     jQuery(wardSelect).on('change', loadCitizens);
+    jQuery(boothSelect).on('change', loadCitizens);
     jQuery(statusSelect).on('change', loadCitizens);
   } else {
     wardSelect.addEventListener('change', loadCitizens);
+    boothSelect.addEventListener('change', loadCitizens);
     statusSelect.addEventListener('change', loadCitizens);
   }
 
@@ -182,9 +198,11 @@ document.addEventListener('DOMContentLoaded', function () {
     queryInput.value = '';
     if (window.jQuery) {
       jQuery(wardSelect).val('').trigger('change.select2');
+      jQuery(boothSelect).val('').trigger('change.select2');
       jQuery(statusSelect).val('').trigger('change.select2');
     } else {
       wardSelect.value = '';
+      boothSelect.value = '';
       statusSelect.value = '';
     }
     loadCitizens();

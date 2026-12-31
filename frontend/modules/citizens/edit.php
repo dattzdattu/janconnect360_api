@@ -84,10 +84,9 @@ include __DIR__ . '/../../includes/topbar.php';
             <span>Gender <small class="minor">(optional)</small></span>
             <select name="gender_code">
               <option value="">Not recorded</option>
-              <option value="female">Woman</option>
-              <option value="male">Man</option>
-              <option value="nonbinary">Non-binary</option>
-              <option value="undisclosed">Prefer not to say</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="nonbinary">Others</option>
             </select>
           </label>
 
@@ -127,6 +126,27 @@ include __DIR__ . '/../../includes/topbar.php';
             <span>Anniversary Date <small class="minor">(optional)</small></span>
             <input type="date" name="anniversary_date" id="anniversaryInput">
           </label>
+
+          <label>
+            <span>Age <small class="minor">(optional)</small></span>
+            <input type="number" name="age" min="0" max="150">
+          </label>
+
+          <label>
+            <span>Relation Type <small class="minor">(optional)</small></span>
+            <select name="relation_type">
+              <option value="">Not recorded</option>
+              <option value="father">Father's Name</option>
+              <option value="husband">Husband's Name</option>
+              <option value="mother">Mother's Name</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Relative Name <small class="minor">(optional)</small></span>
+            <input type="text" name="relative_name" maxlength="160">
+          </label>
         </div>
 
         <label style="margin-top:12px">
@@ -152,7 +172,32 @@ include __DIR__ . '/../../includes/topbar.php';
 
           <label>
             <span>PIN Code</span>
-            <input type="text" name="pin" maxlength="6">
+            <input type="text" name="pin" id="pinInput" maxlength="6">
+          </label>
+
+          <label>
+            <span>House Number <small class="minor">(optional)</small></span>
+            <input type="text" name="house_number" maxlength="60">
+          </label>
+
+          <label>
+            <span>Section / Locality <small class="minor">(optional)</small></span>
+            <input type="text" name="section_name" maxlength="160">
+          </label>
+
+          <label>
+            <span>Village / City <small class="minor">(from Polling Station)</small></span>
+            <input type="text" id="boothVillage" disabled>
+          </label>
+
+          <label>
+            <span>Taluka / Block <small class="minor">(from Polling Station)</small></span>
+            <input type="text" id="boothTaluka" disabled>
+          </label>
+
+          <label>
+            <span>District / State <small class="minor">(from Polling Station)</small></span>
+            <input type="text" id="boothDistrictState" disabled>
           </label>
 
           <label>
@@ -311,6 +356,17 @@ document.addEventListener('DOMContentLoaded', function () {
     if (window.jQuery) jQuery(sel).trigger('change.select2');
   }
 
+  var boothMap = {};
+  function applyBoothLocation() {
+    var p = boothMap[boothSel.value];
+    document.getElementById('boothVillage').value = p && p.village_city ? p.village_city : '';
+    document.getElementById('boothTaluka').value = p && p.taluka ? p.taluka : '';
+    document.getElementById('boothDistrictState').value = p ? [p.district, p.state].filter(Boolean).join(', ') : '';
+    if (p && p.pin && !document.getElementById('pinInput').value) {
+      document.getElementById('pinInput').value = p.pin;
+    }
+  }
+
   function loadBooths(wardId, selectedBoothId) {
     if (!wardId) {
       boothSel.innerHTML = '<option value="">Unassigned</option>';
@@ -319,15 +375,25 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     JanApi.get('polling-parts?ward_id=' + encodeURIComponent(wardId)).then(function (res) {
       if (!res.ok || !res.data) return;
+      boothMap = {};
+      (res.data.items || []).forEach(function (p) { boothMap[p.id] = p; });
       fillSelect(boothSel, res.data.items || [], 'Unassigned', function (p) {
         return p.part_code + ' · ' + p.booth_name;
       });
-      if (selectedBoothId) setSelect(boothSel, selectedBoothId);
+      if (selectedBoothId) {
+        setSelect(boothSel, selectedBoothId);
+        applyBoothLocation();
+      }
     });
   }
 
-  if (window.jQuery) jQuery(wardSel).on('change', function () { loadBooths(wardSel.value, null); });
-  else wardSel.addEventListener('change', function () { loadBooths(wardSel.value, null); });
+  if (window.jQuery) {
+    jQuery(wardSel).on('change', function () { loadBooths(wardSel.value, null); });
+    jQuery(boothSel).on('change', applyBoothLocation);
+  } else {
+    wardSel.addEventListener('change', function () { loadBooths(wardSel.value, null); });
+    boothSel.addEventListener('change', applyBoothLocation);
+  }
 
   Promise.all([
     JanApi.get('options/wards'),
@@ -350,6 +416,10 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('editSub').textContent = r.display_name + ' · Updated ' + JanUI.formatDate(r.updated_at);
 
     form.display_name.value = r.display_name || '';
+    form.age.value = r.age != null ? String(r.age) : '';
+    form.relative_name.value = r.relative_name || '';
+    form.house_number.value = r.house_number || '';
+    form.section_name.value = r.section_name || '';
     form.accessibility_note.value = r.accessibility_note || '';
     form.mobile.value = r.mobile || '';
     form.email.value = r.email || '';
@@ -367,6 +437,7 @@ document.addEventListener('DOMContentLoaded', function () {
     setSelect(form.status, r.status || 'active');
     setSelect(ownerSel, r.owner_user_id);
     setSelect(form.gender_code, r.gender_code);
+    setSelect(form.relation_type, r.relation_type);
     setSelect(form.blood_group, r.blood_group);
     setSelect(form.age_band, r.age_band);
     setSelect(form.identity_status, r.identity_status || 'unverified');
@@ -434,7 +505,10 @@ document.addEventListener('DOMContentLoaded', function () {
         status: form.status.value,
         owner_user_id: form.owner_user_id.value ? parseInt(form.owner_user_id.value, 10) : null,
         gender_code: form.gender_code.value || null,
+        relation_type: form.relation_type.value || null,
+        relative_name: form.relative_name.value.trim() || null,
         date_of_birth: form.date_of_birth.value || null,
+        age: form.age.value !== '' ? parseInt(form.age.value, 10) : null,
         anniversary_date: form.anniversary_date.value || null,
         age_band: form.age_band.value || null,
         blood_group: form.blood_group.value || null,
@@ -442,6 +516,8 @@ document.addEventListener('DOMContentLoaded', function () {
         mobile: form.mobile.value.trim() || null,
         email: form.email.value.trim() || null,
         pin: form.pin.value.trim() || null,
+        house_number: form.house_number.value.trim() || null,
+        section_name: form.section_name.value.trim() || null,
         emergency_name: form.emergency_name.value.trim() || null,
         emergency_phone: form.emergency_phone.value.trim() || null,
         address: form.address.value.trim() || null,

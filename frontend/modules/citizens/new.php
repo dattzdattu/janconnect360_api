@@ -83,10 +83,9 @@ include __DIR__ . '/../../includes/topbar.php';
             <span>Gender <small class="minor">(optional)</small></span>
             <select name="gender_code">
               <option value="">Not recorded</option>
-              <option value="female">Woman</option>
-              <option value="male">Man</option>
-              <option value="nonbinary">Non-binary</option>
-              <option value="undisclosed">Prefer not to say</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="nonbinary">Others</option>
             </select>
           </label>
 
@@ -126,6 +125,27 @@ include __DIR__ . '/../../includes/topbar.php';
             <span>Anniversary Date <small class="minor">(optional)</small></span>
             <input type="date" name="anniversary_date">
           </label>
+
+          <label>
+            <span>Age <small class="minor">(optional)</small></span>
+            <input type="number" name="age" min="0" max="150" placeholder="e.g. 34">
+          </label>
+
+          <label>
+            <span>Relation Type <small class="minor">(optional)</small></span>
+            <select name="relation_type">
+              <option value="">Not recorded</option>
+              <option value="father">Father's Name</option>
+              <option value="husband">Husband's Name</option>
+              <option value="mother">Mother's Name</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Relative Name <small class="minor">(optional)</small></span>
+            <input type="text" name="relative_name" maxlength="160" placeholder="Father / Husband / Mother name">
+          </label>
         </div>
 
         <label style="margin-top:12px">
@@ -151,7 +171,32 @@ include __DIR__ . '/../../includes/topbar.php';
 
           <label>
             <span>PIN Code</span>
-            <input type="text" name="pin" maxlength="6" placeholder="e.g. 403001">
+            <input type="text" name="pin" id="pinInput" maxlength="6" placeholder="e.g. 403001">
+          </label>
+
+          <label>
+            <span>House Number <small class="minor">(optional)</small></span>
+            <input type="text" name="house_number" maxlength="60" placeholder="e.g. 183/A">
+          </label>
+
+          <label>
+            <span>Section / Locality <small class="minor">(optional)</small></span>
+            <input type="text" name="section_name" maxlength="160" placeholder="e.g. 1-Auchitwado, Assonora">
+          </label>
+
+          <label>
+            <span>Village / City <small class="minor">(from Polling Station)</small></span>
+            <input type="text" id="boothVillage" disabled placeholder="Auto-filled from polling station">
+          </label>
+
+          <label>
+            <span>Taluka / Block <small class="minor">(from Polling Station)</small></span>
+            <input type="text" id="boothTaluka" disabled placeholder="Auto-filled from polling station">
+          </label>
+
+          <label>
+            <span>District / State <small class="minor">(from Polling Station)</small></span>
+            <input type="text" id="boothDistrictState" disabled placeholder="Auto-filled from polling station">
           </label>
 
           <label>
@@ -284,6 +329,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (res[2].ok && res[2].data) fillSelect(hhSel, res[2].data.items || [], 'Not linked yet', function (h) { return h.household_ref + ' · ' + h.label; });
   });
 
+  var boothMap = {};
   function loadBooths() {
     var wid = wardSel.value;
     if (!wid) {
@@ -293,14 +339,31 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     JanApi.get('polling-parts?ward_id=' + encodeURIComponent(wid)).then(function (res) {
       if (!res.ok || !res.data) return;
+      boothMap = {};
+      (res.data.items || []).forEach(function (p) { boothMap[p.id] = p; });
       fillSelect(boothSel, res.data.items || [], 'Unassigned', function (p) {
         return p.part_code + ' · ' + p.booth_name;
       });
     });
   }
 
-  if (window.jQuery) jQuery(wardSel).on('change', loadBooths);
-  else wardSel.addEventListener('change', loadBooths);
+  function applyBoothLocation() {
+    var p = boothMap[boothSel.value];
+    document.getElementById('boothVillage').value = p && p.village_city ? p.village_city : '';
+    document.getElementById('boothTaluka').value = p && p.taluka ? p.taluka : '';
+    document.getElementById('boothDistrictState').value = p ? [p.district, p.state].filter(Boolean).join(', ') : '';
+    if (p && p.pin && !document.getElementById('pinInput').value) {
+      document.getElementById('pinInput').value = p.pin;
+    }
+  }
+
+  if (window.jQuery) {
+    jQuery(wardSel).on('change', loadBooths);
+    jQuery(boothSel).on('change', applyBoothLocation);
+  } else {
+    wardSel.addEventListener('change', loadBooths);
+    boothSel.addEventListener('change', applyBoothLocation);
+  }
 
   function uploadPhotoIfSelected() {
     var file = photoInput && photoInput.files && photoInput.files[0];
@@ -340,7 +403,10 @@ document.addEventListener('DOMContentLoaded', function () {
         preferred_locale: form.preferred_locale.value,
         status: form.status.value,
         gender_code: form.gender_code.value || null,
+        relation_type: form.relation_type.value || null,
+        relative_name: form.relative_name.value.trim() || null,
         date_of_birth: form.date_of_birth.value || null,
+        age: form.age.value !== '' ? parseInt(form.age.value, 10) : null,
         anniversary_date: form.anniversary_date.value || null,
         age_band: form.age_band.value || null,
         blood_group: form.blood_group.value || null,
@@ -348,6 +414,8 @@ document.addEventListener('DOMContentLoaded', function () {
         mobile: form.mobile.value.trim() || null,
         email: form.email.value.trim() || null,
         pin: form.pin.value.trim() || null,
+        house_number: form.house_number.value.trim() || null,
+        section_name: form.section_name.value.trim() || null,
         emergency_name: form.emergency_name.value.trim() || null,
         emergency_phone: form.emergency_phone.value.trim() || null,
         address: form.address.value.trim() || null,

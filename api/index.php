@@ -134,6 +134,8 @@ if (match_route('POST', '/v1/wards', $method, $path, $m)) { handle_create_ward()
 if (match_route('GET', '/v1/wards/([^/]+)', $method, $path, $m)) { handle_get_ward($m[1]); }
 if (match_route('GET', '/v1/polling-parts', $method, $path, $m)) { handle_list_polling_parts(); }
 if (match_route('POST', '/v1/polling-parts', $method, $path, $m)) { handle_create_polling_part(); }
+if (match_route('GET', '/v1/polling-parts/([^/]+)', $method, $path, $m)) { handle_get_polling_part($m[1]); }
+if (match_route('PATCH', '/v1/polling-parts/([^/]+)', $method, $path, $m)) { handle_update_polling_part($m[1]); }
 
 // Residents & Consents
 if (match_route('GET', '/v1/residents', $method, $path, $m)) { handle_list_residents(); }
@@ -303,6 +305,7 @@ if (match_route('POST', '/v1/user-invites', $method, $path, $m)) { handle_create
 if (match_route('POST', '/v1/user-invites/accept', $method, $path, $m)) { handle_accept_user_invite(); }
 
 // Sprint 5: Data Feeds, Import Batches & Webhooks
+if (match_route('POST', '/v1/imports/electoral-roll', $method, $path, $m)) { handle_import_electoral_roll(); }
 if (match_route('GET', '/v1/source-connectors', $method, $path, $m)) { handle_list_source_connectors(); }
 if (match_route('POST', '/v1/source-connectors', $method, $path, $m)) { handle_create_source_connector(); }
 if (match_route('GET', '/v1/import-batches', $method, $path, $m)) { handle_list_import_batches(); }

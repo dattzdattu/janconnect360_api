@@ -20,31 +20,62 @@ include __DIR__ . '/../../includes/topbar.php';
 
 <div class="stack">
   <div class="card">
+    <h3 class="section-title">1. Basic Profile</h3>
     <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
       <img id="vPhoto" alt="Citizen photo" hidden style="width:92px;height:92px;object-fit:cover;border-radius:12px;border:1px solid var(--line)">
       <div class="grid-2" style="flex:1;min-width:260px">
-      <div class="detail-item"><span class="detail-label">Reference</span><div class="detail-val" id="vRef">-</div></div>
-      <div class="detail-item"><span class="detail-label">Status</span><div class="detail-val" id="vStatus">-</div></div>
-      <div class="detail-item"><span class="detail-label">Full Name</span><div class="detail-val" id="vName">-</div></div>
-      <div class="detail-item"><span class="detail-label">Ward</span><div class="detail-val" id="vWard">-</div></div>
+        <div class="detail-item"><span class="detail-label">Reference</span><div class="detail-val" id="vRef">-</div></div>
+        <div class="detail-item"><span class="detail-label">Status</span><div class="detail-val" id="vStatus">-</div></div>
+        <div class="detail-item"><span class="detail-label">Citizen Display Name</span><div class="detail-val" id="vName">-</div></div>
+        <div class="detail-item"><span class="detail-label">Preferred Language</span><div class="detail-val" id="vLocale">-</div></div>
+        <div class="detail-item"><span class="detail-label">Ward</span><div class="detail-val" id="vWard">-</div></div>
+        <div class="detail-item"><span class="detail-label">Polling Station</span><div class="detail-val" id="vBooth">-</div></div>
+        <div class="detail-item"><span class="detail-label">Created</span><div class="detail-val" id="vCreated">-</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="section-title">2. Personal Details</h3>
+    <div class="grid-2">
+      <div class="detail-item"><span class="detail-label">Gender</span><div class="detail-val" id="vGender">-</div></div>
+      <div class="detail-item"><span class="detail-label">Age / DOB</span><div class="detail-val" id="vDob">-</div></div>
+      <div class="detail-item"><span class="detail-label">Relation</span><div class="detail-val" id="vRelation">-</div></div>
+      <div class="detail-item"><span class="detail-label">Blood Group</span><div class="detail-val" id="vBlood">-</div></div>
       <div class="detail-item"><span class="detail-label">Mobile</span><div class="detail-val" id="vMobile">-</div></div>
       <div class="detail-item"><span class="detail-label">Email</span><div class="detail-val" id="vEmail">-</div></div>
-      <div class="detail-item"><span class="detail-label">Preferred Language</span><div class="detail-val" id="vLocale">-</div></div>
-      <div class="detail-item"><span class="detail-label">Date of Birth</span><div class="detail-val" id="vDob">-</div></div>
-      <div class="detail-item"><span class="detail-label">Gender</span><div class="detail-val" id="vGender">-</div></div>
-      <div class="detail-item"><span class="detail-label">Blood Group</span><div class="detail-val" id="vBlood">-</div></div>
+      <div class="detail-item"><span class="detail-label">Emergency Contact</span><div class="detail-val" id="vEmergency">-</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="section-title">3. Address &amp; Location</h3>
+    <div class="grid-2">
+      <div class="detail-item"><span class="detail-label">House Number</span><div class="detail-val" id="vHouseNo">-</div></div>
+      <div class="detail-item"><span class="detail-label">Section / Locality</span><div class="detail-val" id="vSection">-</div></div>
+      <div class="detail-item"><span class="detail-label">Village / Taluka / District / State</span><div class="detail-val" id="vLocation">-</div></div>
       <div class="detail-item"><span class="detail-label">PIN Code</span><div class="detail-val" id="vPin">-</div></div>
+    </div>
+    <div class="detail-item" style="margin-top:14px">
+      <span class="detail-label">Full Address</span>
+      <div class="detail-val" id="vAddress">-</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 class="section-title">4. Identity</h3>
+    <div class="grid-2">
       <div class="detail-item"><span class="detail-label">Identity Status</span><div class="detail-val" id="vIdStatus">-</div></div>
       <div class="detail-item"><span class="detail-label">EPIC / Voter ID</span><div class="detail-val" id="vEpic">-</div></div>
       <div class="detail-item"><span class="detail-label">Aadhaar Last 4</span><div class="detail-val" id="vAadhaar">-</div></div>
-      <div class="detail-item"><span class="detail-label">Emergency Contact</span><div class="detail-val" id="vEmergency">-</div></div>
-      <div class="detail-item"><span class="detail-label">Household</span><div class="detail-val" id="vHousehold">-</div></div>
-      <div class="detail-item"><span class="detail-label">Created</span><div class="detail-val" id="vCreated">-</div></div>
-      </div>
     </div>
-    <div class="detail-item" style="margin-top:14px">
-      <span class="detail-label">Address</span>
-      <div class="detail-val" id="vAddress">-</div>
+  </div>
+
+  <div class="card">
+    <h3 class="section-title">5. Household</h3>
+    <div class="detail-item">
+      <span class="detail-label">Linked Household</span>
+      <div class="detail-val" id="vHousehold">-</div>
     </div>
   </div>
 
@@ -150,13 +181,35 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('vStatus').innerHTML = JanUI.pill(r.status);
     document.getElementById('vName').textContent = r.display_name;
     document.getElementById('vWard').textContent = wardMap[r.ward_id] || r.ward_id || '-';
+    document.getElementById('vBooth').textContent = r.polling_part_label || '-';
+    document.getElementById('vSection').textContent = r.section_name || '-';
+    document.getElementById('vRelation').textContent = r.relative_name ? ((r.relation_type ? r.relation_type + ': ' : '') + r.relative_name) : '-';
     document.getElementById('vMobile').textContent = r.mobile || '-';
     document.getElementById('vEmail').textContent = r.email || '-';
-    document.getElementById('vLocale').textContent = r.preferred_locale || 'en';
-    document.getElementById('vDob').textContent = r.date_of_birth ? JanUI.formatDate(r.date_of_birth) : '-';
-    document.getElementById('vGender').textContent = r.gender_code ? r.gender_code.replace(/_/g, ' ') : '-';
+    var langNames = {
+      en: 'English',
+      hi: 'Hindi',
+      mr: 'Marathi',
+      kok: 'Konkani',
+      kn: 'Kannada',
+      tcy: 'Tulu'
+    };
+    var genderNames = {
+      female: 'Female',
+      male: 'Male',
+      nonbinary: 'Others',
+      other: 'Others'
+    };
+
+    document.getElementById('vLocale').textContent = langNames[r.preferred_locale] || r.preferred_locale || 'English';
+    document.getElementById('vDob').textContent = r.date_of_birth
+      ? JanUI.formatDate(r.date_of_birth) + (r.age != null ? ' (' + r.age + ' yrs)' : '')
+      : (r.age != null ? r.age + ' yrs' : (r.age_band || '-'));
+    document.getElementById('vGender').textContent = genderNames[r.gender_code] || (r.gender_code ? r.gender_code : '-');
     document.getElementById('vBlood').textContent = r.blood_group || '-';
-    document.getElementById('vPin').textContent = r.pin || '-';
+    document.getElementById('vHouseNo').textContent = r.house_number || '-';
+    document.getElementById('vLocation').textContent = [r.village_city, r.taluka, r.district, r.state].filter(Boolean).join(', ') || '-';
+    document.getElementById('vPin').textContent = r.pin || r.booth_pin || '-';
     document.getElementById('vIdStatus').innerHTML = JanUI.pill(r.identity_status || 'unverified');
     document.getElementById('vEpic').textContent = r.epic_number || '-';
     document.getElementById('vAadhaar').textContent = r.aadhaar_last4 ? ('•••• •••• ' + r.aadhaar_last4) : '-';

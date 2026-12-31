@@ -255,3 +255,258 @@ function handle_webhook_receive($provider)
 
     json_response(202, array('provider' => $provider, 'event_id' => $event_id, 'status' => 'received'));
 }
+
+// --- Electoral Roll Direct PDF Import (Polling Station Master + Citizens) ---
+function handle_import_electoral_roll()
+{
+    $auth = require_auth();
+    if (!has_permission($auth, 'source.apply') && !has_permission($auth, 'platform.workspace')) {
+        json_error(403, 'forbidden', 'You do not have permission to import electoral roll data.');
+    }
+
+    $input = get_json_input();
+    $errors = array();
+    $target_ws_id = isset($input['workspace_id']) && is_valid_uuid($input['workspace_id'])
+        ? (int) $input['workspace_id']
+        : (int) $auth['workspace_id'];
+
+    if ($target_ws_id !== (int) $auth['workspace_id'] && !has_permission($auth, 'platform.workspace')) {
+        json_error(403, 'forbidden', 'Only platform admins can import into another constituency.');
+    }
+
+    $part_no = trim((string) ($input['part_no'] ?? ''));
+    if ($part_no === '') {
+        $errors['part_no'] = 'Part number is required.';
+    }
+    $booth_name = req_str($input, 'booth_name', 160, $errors);
+    $station_address = opt_str($input, 'station_address', 255, $errors);
+    $village_city = opt_str($input, 'village_city', 120, $errors);
+    $taluka = opt_str($input, 'taluka', 120, $errors);
+    $district = opt_str($input, 'district', 120, $errors);
+    $state = opt_str($input, 'state', 120, $errors);
+    $pin = opt_str($input, 'pin', 6, $errors);
+    $eligible_total = isset($input['eligible_total']) ? max(0, (int) $input['eligible_total']) : 0;
+    $rows = isset($input['rows']) && is_array($input['rows']) ? $input['rows'] : array();
+    if (empty($rows)) {
+        $errors['rows'] = 'At least one elector row is required.';
+    }
+    if (!empty($errors)) {
+        json_error(422, 'invalid_field', 'Validation failed.', $errors);
+    }
+
+    $pdo = get_db();
+    $wchk = $pdo->prepare("SELECT id, default_locale FROM workspaces WHERE id = ? AND status <> 'archived' LIMIT 1");
+    $wchk->execute(array($target_ws_id));
+    $ws = $wchk->fetch();
+    if (!$ws) {
+        json_error(404, 'not_found', 'Target constituency workspace not found.');
+    }
+
+    $part_num_clean = preg_replace('/[^0-9A-Za-z]/', '', $part_no);
+    $ward_code = 'W-' . str_pad($part_num_clean, 2, '0', STR_PAD_LEFT);
+    $part_code = 'P-' . str_pad($part_num_clean, 3, '0', STR_PAD_LEFT);
+    $ward_name = 'Part ' . $part_num_clean . ($village_city ? ' — ' . ucwords(strtolower($village_city)) : '');
+
+    $pdo->beginTransaction();
+    try {
+        // 1. Find or create Ward (using Part No. as Ward)
+        $wstmt = $pdo->prepare("SELECT id FROM wards WHERE workspace_id = ? AND ward_code = ? LIMIT 1");
+        $wstmt->execute(array($target_ws_id, $ward_code));
+        $ward = $wstmt->fetch();
+        if ($ward) {
+            $ward_id = (int) $ward['id'];
+        } else {
+            $pdo->prepare(
+                "INSERT INTO geography_nodes (workspace_id, parent_id, node_type, code, name, active)
+                 VALUES (?, NULL, 'ward', ?, ?, 1)
+                 ON DUPLICATE KEY UPDATE name = VALUES(name)"
+            )->execute(array($target_ws_id, $ward_code, $ward_name));
+            $gn = $pdo->prepare("SELECT id FROM geography_nodes WHERE workspace_id = ? AND code = ? LIMIT 1");
+            $gn->execute(array($target_ws_id, $ward_code));
+            $geo_ward_id = (int) $gn->fetchColumn();
+
+            $pdo->prepare(
+                "INSERT INTO wards (workspace_id, geography_id, ward_code, ward_name, population_total)
+                 VALUES (?, ?, ?, ?, ?)"
+            )->execute(array($target_ws_id, $geo_ward_id, $ward_code, $ward_name, $eligible_total));
+            $ward_id = (int) $pdo->lastInsertId();
+        }
+
+        // 2. Find or create Polling Station master (polling_parts)
+        $pstmt = $pdo->prepare("SELECT id FROM polling_parts WHERE workspace_id = ? AND part_code = ? LIMIT 1");
+        $pstmt->execute(array($target_ws_id, $part_code));
+        $pp = $pstmt->fetch();
+        $pp_created = false;
+        if ($pp) {
+            $polling_part_id = (int) $pp['id'];
+            $pdo->prepare(
+                "UPDATE polling_parts
+                 SET booth_name = ?, village_city = ?, taluka = ?, district = ?, state = ?, pin = ?, station_address = ?, eligible_total = ?, row_version = row_version + 1
+                 WHERE workspace_id = ? AND id = ?"
+            )->execute(array(
+                $booth_name, $village_city, $taluka, $district, $state, $pin, $station_address,
+                $eligible_total ?: count($rows), $target_ws_id, $polling_part_id
+            ));
+        } else {
+            $pdo->prepare(
+                "INSERT INTO geography_nodes (workspace_id, parent_id, node_type, code, name, active)
+                 VALUES (?, NULL, 'polling_part', ?, ?, 1)
+                 ON DUPLICATE KEY UPDATE name = VALUES(name)"
+            )->execute(array($target_ws_id, $part_code, $booth_name));
+            $gnp = $pdo->prepare("SELECT id FROM geography_nodes WHERE workspace_id = ? AND code = ? LIMIT 1");
+            $gnp->execute(array($target_ws_id, $part_code));
+            $geo_pp_id = (int) $gnp->fetchColumn();
+
+            $pdo->prepare(
+                "INSERT INTO polling_parts
+                 (workspace_id, geography_id, ward_id, part_code, booth_name, village_city, taluka, district, state, pin, station_address, eligible_total, active)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)"
+            )->execute(array(
+                $target_ws_id, $geo_pp_id, $ward_id, $part_code, $booth_name,
+                $village_city, $taluka, $district, $state, $pin, $station_address,
+                $eligible_total ?: count($rows)
+            ));
+            $polling_part_id = (int) $pdo->lastInsertId();
+            $pp_created = true;
+        }
+
+        // 3. Upsert Citizens into residents
+        $inserted = 0;
+        $updated = 0;
+        $findEpic = $pdo->prepare("SELECT id FROM residents WHERE workspace_id = ? AND epic_number = ? LIMIT 1");
+        $insRes = $pdo->prepare(
+            "INSERT INTO residents
+             (workspace_id, resident_ref, display_name, ward_id, polling_part_id, section_name, preferred_locale,
+              status, gender_code, relation_type, relative_name, age, age_band, address, house_number, pin,
+              identity_status, epic_number)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, 'verified', ?)"
+        );
+        $updRes = $pdo->prepare(
+            "UPDATE residents
+             SET display_name = ?, ward_id = ?, polling_part_id = ?, section_name = ?,
+                 gender_code = ?, relation_type = ?, relative_name = ?, age = ?, age_band = ?,
+                 address = ?, house_number = ?, pin = ?, row_version = row_version + 1
+             WHERE workspace_id = ? AND id = ?"
+        );
+
+        $findHh = $pdo->prepare(
+            "SELECT id FROM households WHERE workspace_id = ? AND ward_id = ? AND (label = ? OR label LIKE CONCAT('House ', ?, ' ·%')) LIMIT 1"
+        );
+        $insHh = $pdo->prepare(
+            "INSERT INTO households (workspace_id, household_ref, label, ward_id, landmark, verification_status, office_note)
+             VALUES (?, ?, ?, ?, ?, 'unverified', ?)"
+        );
+        $findHhMem = $pdo->prepare(
+            "SELECT id FROM household_members WHERE workspace_id = ? AND household_id = ? AND resident_id = ? AND valid_to IS NULL LIMIT 1"
+        );
+        $countHhMem = $pdo->prepare(
+            "SELECT COUNT(*) FROM household_members WHERE workspace_id = ? AND household_id = ? AND valid_to IS NULL"
+        );
+        $insHhMem = $pdo->prepare(
+            "INSERT INTO household_members (workspace_id, household_id, resident_id, relationship_code)
+             VALUES (?, ?, ?, ?)"
+        );
+        $hhCache = array();
+        $hh_created = 0;
+
+        foreach ($rows as $r) {
+            $name = trim((string) ($r['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $epic = strtoupper(trim((string) ($r['epic'] ?? '')));
+            $epic_val = $epic !== '' ? substr($epic, 0, 20) : null;
+            $g = strtolower(trim((string) ($r['gender'] ?? '')));
+            $gender_code = ($g === 'female') ? 'female' : (($g === 'male') ? 'male' : (($g !== '') ? 'nonbinary' : null));
+            $age_val = isset($r['age']) && is_numeric($r['age']) ? max(0, min(150, (int) $r['age'])) : null;
+            $age_band = null;
+            if ($age_val !== null) {
+                $age_band = ($age_val < 18) ? '0-17' : (($age_val < 30) ? '18-29' : (($age_val < 45) ? '30-44' : (($age_val < 60) ? '45-59' : '60+')));
+            }
+            $rel_raw = strtolower(trim((string) ($r['relation_type'] ?? '')));
+            $relation_type = in_array($rel_raw, array('father', 'husband', 'mother', 'other'), true) ? $rel_raw : null;
+            $relative_name = isset($r['relative_name']) && trim((string) $r['relative_name']) !== '' ? substr(trim((string) $r['relative_name']), 0, 160) : null;
+            $house_no = isset($r['house_number']) && trim((string) $r['house_number']) !== '' ? substr(trim((string) $r['house_number']), 0, 60) : null;
+            $section = isset($r['section_name']) && trim((string) $r['section_name']) !== '' ? substr(trim((string) $r['section_name']), 0, 160) : null;
+            $addr_parts = array_filter(array($house_no ? 'H.No. ' . $house_no : null, $section, $village_city));
+            $address = !empty($addr_parts) ? substr(implode(', ', $addr_parts), 0, 500) : null;
+
+            $existing_id = null;
+            if ($epic_val !== null) {
+                $findEpic->execute(array($target_ws_id, $epic_val));
+                $existing_id = $findEpic->fetchColumn();
+            }
+
+            if ($existing_id) {
+                $res_id = (int) $existing_id;
+                $updRes->execute(array(
+                    substr($name, 0, 160), $ward_id, $polling_part_id, $section,
+                    $gender_code, $relation_type, $relative_name, $age_val, $age_band,
+                    $address, $house_no, $pin, $target_ws_id, $res_id
+                ));
+                $updated++;
+            } else {
+                $ref = generate_ref('RES');
+                $insRes->execute(array(
+                    $target_ws_id, $ref, substr($name, 0, 160), $ward_id, $polling_part_id, $section,
+                    $ws['default_locale'] ?: 'en', $gender_code, $relation_type, $relative_name,
+                    $age_val, $age_band, $address, $house_no, $pin, $epic_val
+                ));
+                $res_id = (int) $pdo->lastInsertId();
+                $inserted++;
+            }
+
+            // Auto-group into Household by normalized house_number within this ward/polling part
+            if ($house_no !== null) {
+                $hKey = strtoupper(trim($house_no));
+                if (!isset($hhCache[$hKey])) {
+                    $hhLabel = substr('House ' . $house_no . ($section ? ' · ' . $section : ($village_city ? ' · ' . $village_city : '')), 0, 160);
+                    $findHh->execute(array($target_ws_id, $ward_id, $hhLabel, $house_no));
+                    $hhId = $findHh->fetchColumn();
+                    if (!$hhId) {
+                        $insHh->execute(array(
+                            $target_ws_id,
+                            generate_ref('HH'),
+                            $hhLabel,
+                            $ward_id,
+                            substr($section ?: ($village_city ?: ''), 0, 200) ?: null,
+                            'Auto-grouped from Electoral Roll ' . $part_code
+                        ));
+                        $hhId = (int) $pdo->lastInsertId();
+                        $hh_created++;
+                    }
+                    $hhCache[$hKey] = (int) $hhId;
+                }
+                $hhId = $hhCache[$hKey];
+                $findHhMem->execute(array($target_ws_id, $hhId, $res_id));
+                if (!$findHhMem->fetchColumn()) {
+                    $countHhMem->execute(array($target_ws_id, $hhId));
+                    $existingMembers = (int) $countHhMem->fetchColumn();
+                    $relCode = ($existingMembers === 0) ? 'head' : (($relation_type === 'husband') ? 'spouse' : 'member');
+                    $insHhMem->execute(array($target_ws_id, $hhId, $res_id, $relCode));
+                }
+            }
+        }
+
+        write_audit($pdo, $target_ws_id, $auth['user_id'], 'import.electoral_roll', 'polling_part', $polling_part_id, 'success', array(
+            'part_code' => $part_code, 'inserted' => $inserted, 'updated' => $updated, 'households_created' => $hh_created,
+        ));
+        $pdo->commit();
+
+        json_response(201, array(
+            'workspace_id' => $target_ws_id,
+            'ward_id' => $ward_id,
+            'ward_code' => $ward_code,
+            'polling_part_id' => $polling_part_id,
+            'part_code' => $part_code,
+            'booth_name' => $booth_name,
+            'polling_station_created' => $pp_created,
+            'inserted' => $inserted,
+            'updated' => $updated,
+            'households_created' => $hh_created,
+        ));
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
