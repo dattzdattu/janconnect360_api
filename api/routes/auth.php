@@ -14,33 +14,59 @@ function handle_auth_login()
 {
     $input = get_json_input();
     $errors = array();
-    $workspace_slug = req_str($input, 'workspace_slug', 80, $errors);
+    $workspace_slug = isset($input['workspace_slug']) ? trim((string) $input['workspace_slug']) : '';
     $email = strtolower(req_str($input, 'email', 254, $errors));
     $password = req_str($input, 'password', 200, $errors);
     if (!empty($errors)) {
-        json_error(422, 'invalid_field', 'Please provide workspace_slug, email, and password.', $errors);
+        json_error(422, 'invalid_field', 'Please provide email and password.', $errors);
     }
 
     $pdo = get_db();
-    $wstmt = $pdo->prepare("SELECT id, slug, name, status, default_locale, timezone FROM workspaces WHERE slug = ? LIMIT 1");
-    $wstmt->execute(array($workspace_slug));
-    $ws = $wstmt->fetch();
-    if (!$ws || $ws['status'] === 'archived') {
-        json_error(401, 'invalid_credentials', 'Invalid workspace, email, or password.');
-    }
+    if ($workspace_slug !== '') {
+        $wstmt = $pdo->prepare("SELECT id, slug, name, status, default_locale, timezone FROM workspaces WHERE slug = ? LIMIT 1");
+        $wstmt->execute(array($workspace_slug));
+        $ws = $wstmt->fetch();
+        if (!$ws || $ws['status'] === 'archived') {
+            json_error(401, 'invalid_credentials', 'Invalid email or password.');
+        }
 
-    $ustmt = $pdo->prepare(
-        "SELECT id, display_name, email, password_hash, locale, status
-         FROM users
-         WHERE workspace_id = ? AND email = ?
-         LIMIT 1"
-    );
-    $ustmt->execute(array($ws['id'], $email));
-    $user = $ustmt->fetch();
+        $ustmt = $pdo->prepare(
+            "SELECT id, display_name, email, password_hash, locale, status
+             FROM users
+             WHERE workspace_id = ? AND email = ?
+             LIMIT 1"
+        );
+        $ustmt->execute(array($ws['id'], $email));
+        $user = $ustmt->fetch();
+    } else {
+        $stmt = $pdo->prepare(
+            "SELECT u.id, u.workspace_id, u.display_name, u.email, u.password_hash, u.locale, u.status,
+                    w.slug AS ws_slug, w.name AS ws_name, w.status AS ws_status,
+                    w.default_locale AS ws_default_locale, w.timezone AS ws_timezone
+             FROM users u
+             INNER JOIN workspaces w ON w.id = u.workspace_id
+             WHERE u.email = ? AND w.status <> 'archived'
+             LIMIT 1"
+        );
+        $stmt->execute(array($email));
+        $row = $stmt->fetch();
+        if (!$row) {
+            json_error(401, 'invalid_credentials', 'Invalid email or password.');
+        }
+        $ws = array(
+            'id' => $row['workspace_id'],
+            'slug' => $row['ws_slug'],
+            'name' => $row['ws_name'],
+            'status' => $row['ws_status'],
+            'default_locale' => $row['ws_default_locale'],
+            'timezone' => $row['ws_timezone'],
+        );
+        $user = $row;
+    }
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
         write_audit($pdo, $ws['id'], $user ? $user['id'] : null, 'auth.login', 'session', null, 'denied', array('reason' => 'bad_credentials'));
-        json_error(401, 'invalid_credentials', 'Invalid workspace, email, or password.');
+        json_error(401, 'invalid_credentials', 'Invalid email or password.');
     }
 
     if ($user['status'] !== 'active') {

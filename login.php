@@ -22,7 +22,7 @@ include __DIR__ . '/frontend/includes/header.php';
     <form class="auth-panel" id="loginForm" novalidate>
       <div class="auth-panel-head">
         <span class="overline">Web Portal</span>
-        <select id="langSelect" aria-label="Choose language"
+        <select id="langSelect" class="no-select2" aria-label="Choose language"
           style="width:auto;min-height:30px;padding:3px 24px 3px 8px;font-size:.78rem"></select>
       </div>
 
@@ -32,13 +32,6 @@ include __DIR__ . '/frontend/includes/header.php';
       </div>
 
       <div class="form-alert" data-form-alert hidden></div>
-
-      <label>
-        <span><span data-t="Workspace">Workspace</span> <span class="req">*</span></span>
-        <select name="workspace_slug" id="workspaceSelect" required>
-          <option value="">Loading workspaces...</option>
-        </select>
-      </label>
 
       <label>
         <span><span data-t="Email">Email</span> <span class="req">*</span></span>
@@ -75,7 +68,6 @@ include __DIR__ . '/frontend/includes/header.php';
     var params = new URLSearchParams(location.search);
     var form = document.getElementById('loginForm');
     var btn = document.getElementById('loginSubmitBtn');
-    var wsSelect = document.getElementById('workspaceSelect');
     var pwInput = document.getElementById('loginPassword');
     var pwToggle = document.getElementById('togglePwBtn');
     var eyeOpen = document.getElementById('eyeOpenIcon');
@@ -88,22 +80,6 @@ include __DIR__ . '/frontend/includes/header.php';
         return;
       }
     }
-
-    // Load active workspaces into dropdown
-    JanApi.get('auth/workspaces').then(function (res) {
-      if (!res.ok || !res.data || !Array.isArray(res.data.items)) {
-        wsSelect.innerHTML = '<option value="">Unable to load workspaces</option>';
-        return;
-      }
-      var items = res.data.items;
-      if (items.length === 0) {
-        wsSelect.innerHTML = '<option value="">No active workspaces</option>';
-        return;
-      }
-      wsSelect.innerHTML = items.map(function (w) {
-        return '<option value="' + JanUI.esc(w.slug) + '">' + JanUI.esc(w.name) + '</option>';
-      }).join('');
-    });
 
     var err = params.get('err');
     if (err === 'app_only') {
@@ -126,7 +102,6 @@ include __DIR__ . '/frontend/includes/header.php';
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var ok = JanValidate.checkForm(form, {
-        workspace_slug: { required: true, label: 'Workspace' },
         email: { required: true, email: true, label: 'Email' },
         password: { required: true, label: 'Password' }
       });
@@ -136,7 +111,6 @@ include __DIR__ . '/frontend/includes/header.php';
       btn.textContent = 'Signing in...';
 
       JanApi.post('auth/login', {
-        workspace_slug: form.workspace_slug.value.trim(),
         email: form.email.value.trim().toLowerCase(),
         password: form.password.value
       }).then(function (res) {
@@ -144,7 +118,7 @@ include __DIR__ . '/frontend/includes/header.php';
         btn.textContent = JanLang.t('Sign in');
 
         if (!res.ok || !res.data || !res.data.access_token) {
-          JanValidate.showErrors(form, res.errors, res.message || 'Invalid workspace, email, or password.');
+          JanValidate.showErrors(form, res.errors, res.message || 'Invalid email or password.');
           return;
         }
 
