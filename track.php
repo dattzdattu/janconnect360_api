@@ -11,24 +11,18 @@ include __DIR__ . '/frontend/includes/public_nav.php';
     <div>
       <div class="overline">Public Web</div>
       <h1>Track Your Request</h1>
-      <p>Enter your request reference and tracking secret to view the current status and official updates.</p>
+      <p>Enter your request reference number to view the current status and official updates.</p>
     </div>
   </div>
 
   <div class="card">
     <form id="trackForm" class="stack" novalidate>
       <div class="form-alert" data-form-alert hidden></div>
-      <div class="grid-2">
-        <label>
+      <div class="row" style="gap:12px;align-items:flex-end">
+        <label style="flex:1;min-width:240px">
           <span>Request Reference <span class="req">*</span></span>
           <input type="text" id="tRef" required placeholder="e.g. PUB-2027-A1B2C3">
         </label>
-        <label>
-          <span>Tracking Secret <span class="req">*</span></span>
-          <input type="text" id="tSecret" required placeholder="Paste your tracking secret">
-        </label>
-      </div>
-      <div class="form-actions">
         <button type="submit" class="btn primary" id="trackBtn">Check Status</button>
       </div>
     </form>
@@ -53,21 +47,18 @@ document.addEventListener('DOMContentLoaded', function () {
   var resultCard = document.getElementById('resultCard');
 
   if (params.get('ref')) document.getElementById('tRef').value = params.get('ref');
-  if (params.get('secret')) document.getElementById('tSecret').value = params.get('secret');
 
   function doLookup() {
     var slug = JanPublic.getSlug();
     var ref = document.getElementById('tRef').value.trim().toUpperCase();
-    var secret = document.getElementById('tSecret').value.trim();
-    if (!slug || !ref || !secret) {
-      JanValidate.showAlert(form, 'Please enter both Request Reference and Tracking Secret.', 'error');
+    if (!slug || !ref) {
+      JanValidate.showAlert(form, 'Please enter your Request Reference.', 'error');
       return;
     }
 
     trackBtn.disabled = true;
     JanApi.post('public/' + encodeURIComponent(slug) + '/case-tracking', {
-      reference: ref,
-      tracking_secret: secret
+      reference: ref
     }).then(function (res) {
       trackBtn.disabled = false;
       if (!res.ok || !res.data) {
@@ -108,7 +99,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   JanPublic.init(function () {
-    if (params.get('ref') && params.get('secret')) doLookup();
+    if (params.get('ref')) doLookup();
   });
 });
 </script>

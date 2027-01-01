@@ -115,7 +115,12 @@ document.addEventListener('DOMContentLoaded', function () {
       box.innerHTML = items.map(function (p) {
         var pct = Math.max(0, Math.min(100, parseInt(p.completion_pct || 0, 10)));
         return '<div style="border-bottom:1px solid var(--line);padding-bottom:10px">' +
-          '<div class="row between"><strong>' + JanUI.esc(p.title) + '</strong><small><strong>' + pct + '%</strong></small></div>' +
+          '<div class="row between" style="align-items:center">' +
+            '<strong>' + JanUI.esc(p.title) + '</strong>' +
+            '<a class="btn small" href="work_view.php?id=' + encodeURIComponent(p.id) + '" title="View ' + JanUI.esc(p.title) + '" aria-label="View ' + JanUI.esc(p.title) + '">' +
+              '<svg style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;vertical-align:middle" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>' +
+            '</a>' +
+          '</div>' +
           '<div class="minor" style="margin:2px 0 6px">' + JanUI.esc(p.ward_name || '-') + ' · ' + pct + '% complete</div>' +
           '<div style="height:6px;background:var(--soft);border-radius:99px;overflow:hidden"><div style="width:' + pct + '%;height:100%;background:var(--purple)"></div></div>' +
         '</div>';

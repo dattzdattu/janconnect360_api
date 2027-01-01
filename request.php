@@ -1,7 +1,8 @@
 <?php
-$base      = '';
-$title     = 'Raise a Service Request';
-$public    = true;
+
+$base = '';
+$title = 'Raise a Service Request';
+$public = true;
 $pubActive = 'request';
 include __DIR__ . '/frontend/includes/header.php';
 include __DIR__ . '/frontend/includes/public_nav.php';
@@ -20,15 +21,11 @@ include __DIR__ . '/frontend/includes/public_nav.php';
 
   <div class="card" id="receiptCard" hidden>
     <h3 class="section-title">Request Submitted Successfully</h3>
-    <p>Save your <strong>Reference</strong> and <strong>Tracking Secret</strong> safely. The tracking secret is shown only once and is required to check your request status.</p>
-    <div class="grid-2" style="margin:14px 0">
+    <p>Save your <strong>Reference</strong> number below to check your request status anytime.</p>
+    <div style="margin:14px 0">
       <div class="detail-item">
         <span class="detail-label">Request Reference</span>
         <div class="detail-val"><code id="recRef" style="font-size:1.05rem">-</code></div>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">Tracking Secret (Save This)</span>
-        <div class="detail-val"><code id="recSecret" style="font-size:1.05rem">-</code></div>
       </div>
     </div>
     <div class="row" style="gap:10px">
@@ -78,7 +75,8 @@ include __DIR__ . '/frontend/includes/public_nav.php';
 
         <label style="grid-column:1/-1">
           <span>Description <span class="req">*</span></span>
-          <textarea id="rDesc" rows="4" required placeholder="Describe the issue clearly (do not include Aadhaar or Voter ID numbers)..."></textarea>
+          <textarea id="rDesc" rows="4" required
+            placeholder="Describe the issue clearly (do not include Aadhaar or Voter ID numbers)..."></textarea>
         </label>
       </div>
 
@@ -94,71 +92,69 @@ include __DIR__ . '/frontend/includes/public_nav.php';
 </div>
 <?php include __DIR__ . '/frontend/includes/footer.php'; ?>
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-  var form = document.getElementById('pubRequestForm');
-  var formCard = document.getElementById('formCard');
-  var receiptCard = document.getElementById('receiptCard');
-  var catSel = document.getElementById('rCategory');
-  var wardSel = document.getElementById('rWard');
-  var submitBtn = document.getElementById('submitBtn');
+  document.addEventListener('DOMContentLoaded', function () {
+    var form = document.getElementById('pubRequestForm');
+    var formCard = document.getElementById('formCard');
+    var receiptCard = document.getElementById('receiptCard');
+    var catSel = document.getElementById('rCategory');
+    var wardSel = document.getElementById('rWard');
+    var submitBtn = document.getElementById('submitBtn');
 
-  function loadOptions(slug) {
-    if (!slug) return;
-    JanApi.get('public/' + encodeURIComponent(slug) + '/forms/cases/options').then(function (res) {
-      if (!res.ok || !res.data) return;
-      var cats = res.data.categories || [];
-      var wards = res.data.wards || [];
-      catSel.innerHTML = '<option value="">Select category...</option>' + cats.map(function (c) {
-        return '<option value="' + JanUI.esc(c.id) + '">' + JanUI.esc(c.label) + '</option>';
-      }).join('');
-      wardSel.innerHTML = '<option value="">Select ward...</option>' + wards.map(function (w) {
-        return '<option value="' + JanUI.esc(w.id) + '">' + JanUI.esc((w.code ? w.code + ' · ' : '') + w.label) + '</option>';
-      }).join('');
-    });
-  }
-
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var slug = JanPublic.getSlug();
-    if (!slug) return;
-
-    var payload = {
-      title: document.getElementById('rTitle').value.trim(),
-      category_id: catSel.value ? parseInt(catSel.value, 10) : '',
-      ward_id: wardSel.value ? parseInt(wardSel.value, 10) : '',
-      preferred_channel: document.getElementById('rChannel').value,
-      landmark: document.getElementById('rLandmark').value.trim() || null,
-      description: document.getElementById('rDesc').value.trim()
-    };
-
-    if (!payload.title || !payload.category_id || !payload.ward_id || !payload.description) {
-      JanValidate.showAlert(form, 'Please fill in Title, Category, Ward, and Description.', 'error');
-      return;
+    function loadOptions(slug) {
+      if (!slug) return;
+      JanApi.get('public/' + encodeURIComponent(slug) + '/forms/cases/options').then(function (res) {
+        if (!res.ok || !res.data) return;
+        var cats = res.data.categories || [];
+        var wards = res.data.wards || [];
+        catSel.innerHTML = '<option value="">Select category...</option>' + cats.map(function (c) {
+          return '<option value="' + JanUI.esc(c.id) + '">' + JanUI.esc(c.label) + '</option>';
+        }).join('');
+        wardSel.innerHTML = '<option value="">Select ward...</option>' + wards.map(function (w) {
+          return '<option value="' + JanUI.esc(w.id) + '">' + JanUI.esc((w.code ? w.code + ' · ' : '') + w.label) + '</option>';
+        }).join('');
+      });
     }
 
-    submitBtn.disabled = true;
-    JanApi.post('public/' + encodeURIComponent(slug) + '/cases', payload).then(function (res) {
-      submitBtn.disabled = false;
-      if (!res.ok || !res.data) {
-        JanValidate.showErrors(form, res.errors, res.message || 'Unable to submit request.');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var slug = JanPublic.getSlug();
+      if (!slug) return;
+
+      var payload = {
+        title: document.getElementById('rTitle').value.trim(),
+        category_id: catSel.value ? parseInt(catSel.value, 10) : '',
+        ward_id: wardSel.value ? parseInt(wardSel.value, 10) : '',
+        preferred_channel: document.getElementById('rChannel').value,
+        landmark: document.getElementById('rLandmark').value.trim() || null,
+        description: document.getElementById('rDesc').value.trim()
+      };
+
+      if (!payload.title || !payload.category_id || !payload.ward_id || !payload.description) {
+        JanValidate.showAlert(form, 'Please fill in Title, Category, Ward, and Description.', 'error');
         return;
       }
-      document.getElementById('recRef').textContent = res.data.reference;
-      document.getElementById('recSecret').textContent = res.data.tracking_secret;
-      document.getElementById('trackNowBtn').href =
-        'track.php?ref=' + encodeURIComponent(res.data.reference) +
-        '&secret=' + encodeURIComponent(res.data.tracking_secret);
-      formCard.hidden = true;
-      receiptCard.hidden = false;
+
+      submitBtn.disabled = true;
+      JanApi.post('public/' + encodeURIComponent(slug) + '/cases', payload).then(function (res) {
+        submitBtn.disabled = false;
+        if (!res.ok || !res.data) {
+          JanValidate.showErrors(form, res.errors, res.message || 'Unable to submit request.');
+          return;
+        }
+        document.getElementById('recRef').textContent = res.data.reference;
+        document.getElementById('trackNowBtn').href =
+          'track.php?ref=' + encodeURIComponent(res.data.reference);
+        formCard.hidden = true;
+        receiptCard.hidden = false;
+      });
     });
-  });
 
-  document.getElementById('newReqBtn').addEventListener('click', function () {
-    form.reset();
-    receiptCard.hidden = true;
-    formCard.hidden = false;
-  });
+    document.getElementById('newReqBtn').addEventListener('click', function () {
+      form.reset();
+      receiptCard.hidden = true;
+      formCard.hidden = false;
+    });
 
-  JanPublic.init(loadOptions);
-});
+    JanPublic.init(loadOptions);
+  });
 </script>
