@@ -23,6 +23,14 @@ function handle_list_jobs()
         $sql .= " AND j.status = ?";
         $params[] = trim($_GET['status']);
     }
+    if (isset($_GET['ward_id']) && is_valid_uuid($_GET['ward_id'])) {
+        $sql .= " AND j.ward_id = ?";
+        $params[] = $_GET['ward_id'];
+    }
+    if (isset($_GET['employment_type_id']) && is_valid_uuid($_GET['employment_type_id'])) {
+        $sql .= " AND j.employment_type_id = ?";
+        $params[] = $_GET['employment_type_id'];
+    }
     $sql .= " ORDER BY j.created_at DESC LIMIT 100";
 
     $stmt = $pdo->prepare($sql);
@@ -72,6 +80,12 @@ function handle_create_job()
         $errors['openings'] = 'Openings must be at least 1.';
     }
     $pay_info = opt_str($input, 'pay_information', 200, $errors);
+    $status = isset($input['status'])
+        ? req_enum($input, 'status', array('draft', 'published', 'closed', 'archived'), $errors)
+        : 'draft';
+    if ($status === 'published' && $deadline_on !== '' && $deadline_on < gmdate('Y-m-d')) {
+        $errors['deadline_on'] = 'Cannot publish a job whose deadline has already passed.';
+    }
     $description = req_str($input, 'description', 8000, $errors);
     $requirements = req_str($input, 'requirements', 4000, $errors);
     if (!empty($errors)) {
@@ -79,18 +93,18 @@ function handle_create_job()
     }
 
     $pdo = get_db();
-    $id = generate_uuid();
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
             "INSERT INTO jobs
-             (id, workspace_id, title, employer, employment_type_id, ward_id, deadline_on, openings,
+             (workspace_id, title, employer, employment_type_id, ward_id, deadline_on, openings,
               pay_information, status, description, requirements)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )->execute(array(
-            $id, $auth['workspace_id'], $title, $employer, $employment_type_id, $ward_id,
-            $deadline_on, $openings, $pay_info, $description, $requirements,
+            $auth['workspace_id'], $title, $employer, $employment_type_id, $ward_id,
+            $deadline_on, $openings, $pay_info, $status, $description, $requirements,
         ));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'job.create', 'job', $id, 'success', array('title' => $title));
         $pdo->commit();
     } catch (PDOException $e) {
@@ -98,10 +112,90 @@ function handle_create_job()
         json_error(422, 'wrong_scope', 'Invalid employment_type_id or ward_id.');
     }
 
-    $stmt = $pdo->prepare("SELECT * FROM jobs WHERE workspace_id = ? AND id = ?");
+    $stmt = $pdo->prepare(
+        "SELECT j.*, w.ward_name, m.label AS employment_type_label
+         FROM jobs j
+         LEFT JOIN wards w ON w.workspace_id = j.workspace_id AND w.id = j.ward_id
+         LEFT JOIN master_values m ON m.workspace_id = j.workspace_id AND m.id = j.employment_type_id
+         WHERE j.workspace_id = ? AND j.id = ?"
+    );
     $stmt->execute(array($auth['workspace_id'], $id));
     $row = $stmt->fetch();
     json_response(201, $row, $row['row_version']);
+}
+
+function handle_update_job($id)
+{
+    $auth = require_auth();
+    require_permission($auth, 'job.write');
+    require_active_workspace($auth);
+    if (!is_valid_uuid($id)) {
+        json_error(404, 'not_found', 'Job opportunity not found.');
+    }
+
+    $expected_version = get_if_match_version(true);
+    $pdo = get_db();
+    $stmt = $pdo->prepare("SELECT * FROM jobs WHERE workspace_id = ? AND id = ? LIMIT 1");
+    $stmt->execute(array($auth['workspace_id'], $id));
+    $row = $stmt->fetch();
+    if (!$row) {
+        json_error(404, 'not_found', 'Job opportunity not found.');
+    }
+    check_row_version($row['row_version'], $expected_version);
+
+    $input = get_json_input();
+    $errors = array();
+    $title = array_key_exists('title', $input) ? req_str($input, 'title', 160, $errors) : $row['title'];
+    $employer = array_key_exists('employer', $input) ? req_str($input, 'employer', 160, $errors) : $row['employer'];
+    $employment_type_id = array_key_exists('employment_type_id', $input) ? req_uuid($input, 'employment_type_id', $errors) : $row['employment_type_id'];
+    $ward_id = array_key_exists('ward_id', $input) ? req_uuid($input, 'ward_id', $errors) : $row['ward_id'];
+    $deadline_on = array_key_exists('deadline_on', $input) ? req_str($input, 'deadline_on', 10, $errors) : $row['deadline_on'];
+    $openings = array_key_exists('openings', $input) ? (int) $input['openings'] : (int) $row['openings'];
+    if ($openings < 1) {
+        $errors['openings'] = 'Openings must be at least 1.';
+    }
+    $pay_info = array_key_exists('pay_information', $input) ? opt_str($input, 'pay_information', 200, $errors) : $row['pay_information'];
+    $status = array_key_exists('status', $input)
+        ? req_enum($input, 'status', array('draft', 'published', 'closed', 'archived'), $errors)
+        : $row['status'];
+    if ($status === 'published' && $deadline_on !== '' && $deadline_on < gmdate('Y-m-d')) {
+        $errors['deadline_on'] = 'Cannot publish a job whose deadline has already passed.';
+    }
+    $description = array_key_exists('description', $input) ? req_str($input, 'description', 8000, $errors) : $row['description'];
+    $requirements = array_key_exists('requirements', $input) ? req_str($input, 'requirements', 4000, $errors) : $row['requirements'];
+    if (!empty($errors)) {
+        json_error(422, 'invalid_field', 'Validation failed.', $errors);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare(
+            "UPDATE jobs
+             SET title = ?, employer = ?, employment_type_id = ?, ward_id = ?, deadline_on = ?,
+                 openings = ?, pay_information = ?, status = ?, description = ?, requirements = ?,
+                 row_version = row_version + 1
+             WHERE workspace_id = ? AND id = ?"
+        )->execute(array(
+            $title, $employer, $employment_type_id, $ward_id, $deadline_on,
+            $openings, $pay_info, $status, $description, $requirements, $auth['workspace_id'], $id
+        ));
+        write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'job.update', 'job', $id, 'success', array('status' => $status));
+        $pdo->commit();
+    } catch (PDOException $e) {
+        $pdo->rollBack();
+        json_error(422, 'wrong_scope', 'Invalid employment_type_id or ward_id.');
+    }
+
+    $gstmt = $pdo->prepare(
+        "SELECT j.*, w.ward_name, m.label AS employment_type_label
+         FROM jobs j
+         LEFT JOIN wards w ON w.workspace_id = j.workspace_id AND w.id = j.ward_id
+         LEFT JOIN master_values m ON m.workspace_id = j.workspace_id AND m.id = j.employment_type_id
+         WHERE j.workspace_id = ? AND j.id = ? LIMIT 1"
+    );
+    $gstmt->execute(array($auth['workspace_id'], $id));
+    $updated = $gstmt->fetch();
+    json_response(200, $updated, $updated['row_version']);
 }
 
 function handle_publish_job($id)
@@ -160,6 +254,7 @@ function handle_apply_job($job_id)
     $errors = array();
     $relevant_skills = req_str($input, 'relevant_skills', 2000, $errors);
     $experience = req_str($input, 'experience', 2000, $errors);
+    $resume_file_id = opt_uuid($input, 'resume_file_id', $errors);
     $note = opt_str($input, 'note', 2000, $errors);
     $consent_id = req_uuid($input, 'consent_id', $errors);
     if (!empty($errors)) {
@@ -187,17 +282,17 @@ function handle_apply_job($job_id)
         json_error(422, 'consent_required', 'Active job_application consent is required.');
     }
 
-    $id = generate_uuid();
     try {
         $pdo->beginTransaction();
         $pdo->prepare(
             "INSERT INTO job_applications
-             (id, workspace_id, job_id, resident_id, relevant_skills, experience, note, consent_id, status)
+             (workspace_id, job_id, resident_id, relevant_skills, experience, resume_file_id, note, consent_id, status)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'submitted')"
         )->execute(array(
-            $id, $auth['workspace_id'], $job_id, $auth['resident_id'],
-            $relevant_skills, $experience, $note, $consent_id,
+            $auth['workspace_id'], $job_id, $auth['resident_id'],
+            $relevant_skills, $experience, $resume_file_id, $note, $consent_id,
         ));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'job_application.create', 'job_application', $id, 'success');
         $pdo->commit();
     } catch (PDOException $e) {
@@ -223,10 +318,14 @@ function handle_list_job_applications()
 
     $is_citizen = !has_permission($auth, 'job.review') && has_permission($auth, 'job.self');
     $pdo = get_db();
-    $sql = "SELECT ja.*, j.title AS job_title, j.employer, r.display_name AS applicant_name
+    $sql = "SELECT ja.*, j.title AS job_title, j.employer,
+                   r.display_name AS applicant_name, r.resident_ref,
+                   u.display_name AS reviewer_name, f.original_name AS resume_file_name
             FROM job_applications ja
             INNER JOIN jobs j ON j.workspace_id = ja.workspace_id AND j.id = ja.job_id
             INNER JOIN residents r ON r.workspace_id = ja.workspace_id AND r.id = ja.resident_id
+            LEFT JOIN users u ON u.id = ja.reviewer_user_id
+            LEFT JOIN files f ON f.workspace_id = ja.workspace_id AND f.id = ja.resume_file_id
             WHERE ja.workspace_id = ?";
     $params = array($auth['workspace_id']);
 
@@ -245,6 +344,36 @@ function handle_list_job_applications()
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     json_response(200, array('items' => $stmt->fetchAll(), 'next_cursor' => null));
+}
+
+function handle_get_job_application($id)
+{
+    $auth = require_auth();
+    if (!has_permission($auth, 'job.review') && !has_permission($auth, 'job.self')) {
+        json_error(403, 'forbidden', 'Missing required permission.');
+    }
+    if (!is_valid_uuid($id)) {
+        json_error(404, 'not_found', 'Job application not found.');
+    }
+
+    $pdo = get_db();
+    $stmt = $pdo->prepare(
+        "SELECT ja.*, j.title AS job_title, j.employer,
+                r.display_name AS applicant_name, r.resident_ref,
+                u.display_name AS reviewer_name, f.original_name AS resume_file_name
+         FROM job_applications ja
+         INNER JOIN jobs j ON j.workspace_id = ja.workspace_id AND j.id = ja.job_id
+         INNER JOIN residents r ON r.workspace_id = ja.workspace_id AND r.id = ja.resident_id
+         LEFT JOIN users u ON u.id = ja.reviewer_user_id
+         LEFT JOIN files f ON f.workspace_id = ja.workspace_id AND f.id = ja.resume_file_id
+         WHERE ja.workspace_id = ? AND ja.id = ? LIMIT 1"
+    );
+    $stmt->execute(array($auth['workspace_id'], $id));
+    $row = $stmt->fetch();
+    if (!$row) {
+        json_error(404, 'not_found', 'Job application not found.');
+    }
+    json_response(200, $row, $row['row_version']);
 }
 
 function handle_transition_job_application($id)
@@ -268,14 +397,19 @@ function handle_transition_job_application($id)
 
     $input = get_json_input();
     $errors = array();
-    $status = req_enum($input, 'status', array('under_review', 'shortlisted', 'declined', 'selected', 'withdrawn'), $errors);
+    $status = req_enum($input, 'status', array('submitted', 'under_review', 'shortlisted', 'declined', 'selected', 'withdrawn'), $errors);
+    $reviewer_user_id = isset($input['reviewer_user_id']) && $input['reviewer_user_id'] !== '' ? req_uuid($input, 'reviewer_user_id', $errors) : $auth['user_id'];
+    $review_note = array_key_exists('review_note', $input) ? opt_str($input, 'review_note', 2000, $errors) : $row['review_note'];
     if (!empty($errors)) {
         json_error(422, 'invalid_field', 'Validation failed.', $errors);
     }
 
     $pdo->beginTransaction();
-    $pdo->prepare("UPDATE job_applications SET status = ?, row_version = row_version + 1 WHERE workspace_id = ? AND id = ?")
-        ->execute(array($status, $auth['workspace_id'], $id));
+    $pdo->prepare(
+        "UPDATE job_applications
+         SET status = ?, reviewer_user_id = ?, review_note = ?, row_version = row_version + 1
+         WHERE workspace_id = ? AND id = ?"
+    )->execute(array($status, $reviewer_user_id, $review_note, $auth['workspace_id'], $id));
     write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'job_application.transition', 'job_application', $id, 'success', array(
         'from' => $row['status'], 'to' => $status,
     ));

@@ -38,3 +38,8 @@ ALTER TABLE `master_values`
     'required_documents'
   ) NOT NULL;
 
+-- 5. Job Applications: reviewer & review note
+ALTER TABLE `job_applications`
+  ADD COLUMN `reviewer_user_id` INT UNSIGNED NULL AFTER `status`,
+  ADD COLUMN `review_note` VARCHAR(2000) NULL AFTER `reviewer_user_id`;
+
