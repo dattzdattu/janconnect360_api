@@ -156,12 +156,15 @@ if (match_route('GET', '/v1/cases/([^/]+)', $method, $path, $m)) { handle_get_ca
 if (match_route('PATCH', '/v1/cases/([^/]+)', $method, $path, $m)) { handle_update_case($m[1]); }
 
 // Public Website Intake & Tracking (no login required)
+if (match_route('POST', '/v1/public/resolve-epic', $method, $path, $m)) { handle_public_resolve_epic(); }
 if (match_route('GET', '/v1/public/([^/]+)/home', $method, $path, $m)) { handle_public_home($m[1]); }
 if (match_route('GET', '/v1/public/([^/]+)/forms/cases/options', $method, $path, $m)) { handle_public_case_options($m[1]); }
 if (match_route('GET', '/v1/public/([^/]+)/cases', $method, $path, $m)) { json_error(405, 'method_not_allowed', 'Use POST to submit a public request.'); }
 if (match_route('GET', '/v1/public/([^/]+)/content/([a-z-]+)', $method, $path, $m)) { handle_public_content_list($m[1], $m[2]); }
 if (match_route('POST', '/v1/public/([^/]+)/cases', $method, $path, $m)) { handle_public_create_case($m[1]); }
 if (match_route('POST', '/v1/public/([^/]+)/case-tracking', $method, $path, $m)) { handle_public_track_case($m[1]); }
+if (match_route('POST', '/v1/public/([^/]+)/files', $method, $path, $m)) { handle_public_upload_file($m[1]); }
+if (match_route('POST', '/v1/public/([^/]+)/jobs/([^/]+)/apply', $method, $path, $m)) { handle_public_apply_job($m[1], $m[2]); }
 
 // Audit Events
 if (match_route('GET', '/v1/audit-events', $method, $path, $m)) { handle_list_audit_events(); }

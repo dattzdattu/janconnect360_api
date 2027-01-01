@@ -20,6 +20,39 @@ function find_public_workspace($slug)
     return $ws;
 }
 
+function handle_public_resolve_epic()
+{
+    $input = get_json_input();
+    $errors = array();
+    $epic = strtoupper(req_str($input, 'epic_number', 20, $errors));
+    if (!empty($errors)) {
+        json_error(422, 'invalid_field', 'Please enter your EPIC number.', $errors);
+    }
+
+    $pdo = get_db();
+    $stmt = $pdo->prepare(
+        "SELECT ws.slug, ws.name, ws.assembly_name, ws.representative_name
+         FROM residents r
+         INNER JOIN workspaces ws ON ws.id = r.workspace_id
+         WHERE r.epic_number = ? AND r.status <> 'archived'
+           AND ws.status = 'active' AND ws.public_enabled = 1
+         LIMIT 1"
+    );
+    $stmt->execute(array($epic));
+    $ws = $stmt->fetch();
+    if (!$ws) {
+        json_error(404, 'not_found', 'No active constituency record found for this EPIC number.');
+    }
+
+    // Public-safe constituency projection only (no personal citizen data)
+    json_response(200, array(
+        'slug' => $ws['slug'],
+        'name' => $ws['name'],
+        'assembly_name' => $ws['assembly_name'],
+        'representative_name' => $ws['representative_name'],
+    ));
+}
+
 function handle_public_home($slug)
 {
     $pdo = get_db();
@@ -54,6 +87,9 @@ function handle_public_home($slug)
     }
 
     $ws = find_public_workspace($slug);
+    $wardCount = (int) $pdo->query("SELECT COUNT(*) FROM wards WHERE workspace_id = " . (int) $ws['id'])->fetchColumn();
+    $worksCount = (int) $pdo->query("SELECT COUNT(*) FROM projects WHERE workspace_id = " . (int) $ws['id'] . " AND public_status = 'published'")->fetchColumn();
+    $jobsCount = (int) $pdo->query("SELECT COUNT(*) FROM jobs WHERE workspace_id = " . (int) $ws['id'] . " AND status = 'published'")->fetchColumn();
 
     $cstmt = $pdo->prepare("SELECT COUNT(*) AS total FROM cases WHERE workspace_id = ?");
     $cstmt->execute(array($ws['id']));
@@ -75,6 +111,9 @@ function handle_public_home($slug)
             'contact' => $ws['public_contact'] ? json_decode($ws['public_contact'], true) : null,
         ),
         'summary' => array(
+            'wards' => $wardCount,
+            'public_works' => $worksCount,
+            'open_jobs' => $jobsCount,
             'requests_received' => $total_cases,
             'requests_resolved' => $resolved_cases,
         ),
@@ -322,6 +361,19 @@ function handle_public_content_list($slug, $kind)
     $all = ($slug === 'all');
     $ws = $all ? null : find_public_workspace($slug);
 
+    if ($kind === 'projects') {
+        $stmt = $pdo->prepare(
+            "SELECT p.id, p.title, p.status, p.completion_pct, p.current_milestone, p.target_on, p.details,
+                    w.ward_name, m.label AS department_label
+             FROM projects p
+             LEFT JOIN wards w ON w.workspace_id = p.workspace_id AND w.id = p.ward_id
+             LEFT JOIN master_values m ON m.workspace_id = p.workspace_id AND m.id = p.department_id
+             WHERE p.workspace_id = ? AND p.public_status = 'published'
+             ORDER BY p.created_at DESC LIMIT 50"
+        );
+        $stmt->execute(array($ws['id']));
+        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
+    }
     if ($kind === 'schemes') {
         if ($all) {
             $stmt = $pdo->query(
@@ -391,4 +443,133 @@ function handle_public_content_list($slug, $kind)
     }
 
     json_error(404, 'not_found', "Unknown public content kind: $kind");
+}
+
+function handle_public_upload_file($slug)
+{
+    $ws = find_public_workspace($slug);
+    if (!isset($_FILES['file']) || !is_array($_FILES['file'])) {
+        json_error(422, 'invalid_field', 'Please select a file to upload.');
+    }
+    $f = $_FILES['file'];
+    if ($f['error'] !== UPLOAD_ERR_OK) {
+        json_error(400, 'upload_failed', 'File upload failed with error code ' . (int) $f['error']);
+    }
+    if ($f['size'] <= 0 || $f['size'] > (5 * 1024 * 1024)) {
+        json_error(422, 'invalid_file_size', 'Resume file size must be under 5 MB.');
+    }
+
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime = finfo_file($finfo, $f['tmp_name']);
+    finfo_close($finfo);
+    $allowed = array('application/pdf', 'image/jpeg', 'image/png', 'image/webp');
+    if (!in_array($mime, $allowed, true)) {
+        json_error(422, 'invalid_mime', 'Only PDF, JPEG, PNG, or WebP files are allowed.');
+    }
+
+    $ext = pathinfo($f['name'], PATHINFO_EXTENSION);
+    $safe_ext = preg_replace('/[^a-zA-Z0-9]/', '', strtolower($ext));
+    $object_key = bin2hex(random_bytes(16)) . ($safe_ext !== '' ? '.' . $safe_ext : '');
+    $dest = get_upload_dir() . '/' . $object_key;
+    if (!move_uploaded_file($f['tmp_name'], $dest)) {
+        json_error(500, 'storage_error', 'Could not save uploaded file.');
+    }
+    $digest = hash_file('sha256', $dest);
+
+    $pdo = get_db();
+    $pdo->prepare(
+        "INSERT INTO files (workspace_id, uploaded_by_user_id, object_key, original_name, mime_type, byte_count, purpose, digest, status)
+         VALUES (?, NULL, ?, ?, ?, ?, 'resume', ?, 'clean')"
+    )->execute(array(
+        $ws['id'], $object_key, substr(basename($f['name']), 0, 200), $mime, (int) $f['size'], $digest,
+    ));
+    $id = (int) $pdo->lastInsertId();
+
+    json_response(201, array(
+        'id' => $id,
+        'original_name' => substr(basename($f['name']), 0, 200),
+    ));
+}
+
+function handle_public_apply_job($slug, $job_id)
+{
+    $ws = find_public_workspace($slug);
+    if (!is_valid_uuid($job_id)) {
+        json_error(404, 'not_found', 'Job opportunity not found.');
+    }
+
+    $input = get_json_input();
+    $errors = array();
+    $epic = strtoupper(req_str($input, 'epic_number', 20, $errors));
+    $relevant_skills = req_str($input, 'relevant_skills', 2000, $errors);
+    $experience = req_str($input, 'experience', 2000, $errors);
+    $resume_file_id = opt_uuid($input, 'resume_file_id', $errors);
+    $note = opt_str($input, 'note', 2000, $errors);
+    if (empty($input['consent_recorded'])) {
+        $errors['consent_recorded'] = 'Consent is required to submit your application.';
+    }
+    if (!empty($errors)) {
+        json_error(422, 'invalid_field', 'Validation failed.', $errors);
+    }
+
+    $pdo = get_db();
+    $rstmt = $pdo->prepare(
+        "SELECT id FROM residents WHERE workspace_id = ? AND epic_number = ? AND status <> 'archived' LIMIT 1"
+    );
+    $rstmt->execute(array($ws['id'], $epic));
+    $resident_id = $rstmt->fetchColumn();
+    if (!$resident_id) {
+        json_error(404, 'not_found', 'No registered citizen found for this EPIC number in this constituency.');
+    }
+
+    $jstmt = $pdo->prepare("SELECT id, status, deadline_on FROM jobs WHERE workspace_id = ? AND id = ? LIMIT 1");
+    $jstmt->execute(array($ws['id'], $job_id));
+    $job = $jstmt->fetch();
+    if (!$job || $job['status'] !== 'published') {
+        json_error(409, 'job_not_open', 'This job opportunity is not open for applications.');
+    }
+    if ($job['deadline_on'] < gmdate('Y-m-d')) {
+        json_error(409, 'deadline_passed', 'The application deadline for this job has passed.');
+    }
+
+    $cstmt = $pdo->prepare(
+        "SELECT id FROM consents
+         WHERE workspace_id = ? AND resident_id = ? AND purpose = 'job_application' AND decision = 'granted'
+         ORDER BY id DESC LIMIT 1"
+    );
+    $cstmt->execute(array($ws['id'], (int) $resident_id));
+    $consent_id = $cstmt->fetchColumn();
+    if (!$consent_id) {
+        $pdo->prepare(
+            "INSERT INTO consents (workspace_id, resident_id, purpose, channel, decision, notice_version, source)
+             VALUES (?, ?, 'job_application', 'office', 'granted', 'v1', 'public_web')"
+        )->execute(array($ws['id'], (int) $resident_id));
+        $consent_id = (int) $pdo->lastInsertId();
+    }
+
+    try {
+        $pdo->beginTransaction();
+        $pdo->prepare(
+            "INSERT INTO job_applications
+             (workspace_id, job_id, resident_id, relevant_skills, experience, resume_file_id, note, consent_id, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'submitted')"
+        )->execute(array(
+            $ws['id'], $job_id, (int) $resident_id,
+            $relevant_skills, $experience, $resume_file_id, $note, (int) $consent_id,
+        ));
+        $id = (int) $pdo->lastInsertId();
+        $pdo->commit();
+    } catch (PDOException $e) {
+        $pdo->rollBack();
+        if ($e->getCode() === '23000') {
+            json_error(409, 'duplicate', 'You have already applied for this job opportunity.');
+        }
+        throw $e;
+    }
+
+    json_response(201, array(
+        'id' => $id,
+        'status' => 'submitted',
+        'message' => 'Your application has been submitted successfully.',
+    ));
 }

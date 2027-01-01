@@ -30,6 +30,7 @@ include __DIR__ . '/frontend/includes/public_nav.php';
 </div>
 
 </div>
+</div>
 <?php include __DIR__ . '/frontend/includes/footer.php'; ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -71,9 +72,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }).join('');
   }
 
-  JanApi.get('public/all/content/schemes').then(function (res) {
-    allSchemes = (res.ok && res.data && Array.isArray(res.data.items)) ? res.data.items : [];
-    render();
+  JanPublic.init(function (slug) {
+    if (!slug) return;
+    grid.innerHTML = '<div class="minor">Loading welfare schemes...</div>';
+    JanApi.get('public/' + encodeURIComponent(slug) + '/content/schemes').then(function (res) {
+      allSchemes = (res.ok && res.data && Array.isArray(res.data.items)) ? res.data.items : [];
+      render();
+    });
   });
 
   queryInput.addEventListener('input', render);

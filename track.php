@@ -43,6 +43,7 @@ include __DIR__ . '/frontend/includes/public_nav.php';
 </div>
 
 </div>
+</div>
 <?php include __DIR__ . '/frontend/includes/footer.php'; ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -55,15 +56,16 @@ document.addEventListener('DOMContentLoaded', function () {
   if (params.get('secret')) document.getElementById('tSecret').value = params.get('secret');
 
   function doLookup() {
+    var slug = JanPublic.getSlug();
     var ref = document.getElementById('tRef').value.trim().toUpperCase();
     var secret = document.getElementById('tSecret').value.trim();
-    if (!ref || !secret) {
+    if (!slug || !ref || !secret) {
       JanValidate.showAlert(form, 'Please enter both Request Reference and Tracking Secret.', 'error');
       return;
     }
 
     trackBtn.disabled = true;
-    JanApi.post('public/all/case-tracking', {
+    JanApi.post('public/' + encodeURIComponent(slug) + '/case-tracking', {
       reference: ref,
       tracking_secret: secret
     }).then(function (res) {
@@ -105,6 +107,8 @@ document.addEventListener('DOMContentLoaded', function () {
     doLookup();
   });
 
-  if (params.get('ref') && params.get('secret')) doLookup();
+  JanPublic.init(function () {
+    if (params.get('ref') && params.get('secret')) doLookup();
+  });
 });
 </script>
