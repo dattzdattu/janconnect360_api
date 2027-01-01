@@ -23,6 +23,18 @@
       <svg class="icon" viewBox="0 0 24 24"><path d="M3 20h18M5 20V8h14v12M3 8l9-5 9 5M9 10v6m6-6v6"/></svg>
       <span>Households</span>
     </a>
+    <a href="<?= $base ?>frontend/modules/assistance/list.php" class="navlink <?= $active === 'assistance' ? 'active' : '' ?>">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M12 21s-7-4.35-9.33-8.36C.52 8.95 2.75 4 6.84 4c2.1 0 3.74 1.15 5.16 2.8C13.42 5.15 15.06 4 17.16 4c4.09 0 6.32 4.95 4.17 8.64C19 16.65 12 21 12 21z"/></svg>
+      <span>Scheme Assistance</span>
+    </a>
+    <a href="<?= $base ?>frontend/modules/schemes/list.php" class="navlink <?= $active === 'schemes' ? 'active' : '' ?>">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+      <span>Welfare Schemes</span>
+    </a>
+    <a href="<?= $base ?>frontend/modules/appointments/list.php" class="navlink <?= $active === 'appointments' ? 'active' : '' ?>">
+      <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span>Appointments</span>
+    </a>
 
     <div class="side-section">Administration</div>
     <a href="<?= $base ?>frontend/modules/workspaces/list.php" class="navlink <?= $active === 'workspaces' ? 'active' : '' ?>">

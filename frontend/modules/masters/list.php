@@ -32,6 +32,8 @@ include __DIR__ . '/../../includes/topbar.php';
         <option value="programme_categories">Programme Categories</option>
         <option value="work_situations">Work Situations</option>
         <option value="donor_contact_channels">Donor Contact Channels</option>
+        <option value="service_categories">Service Categories</option>
+        <option value="required_documents">Required Documents</option>
       </select>
     </div>
     <div class="filter-search">

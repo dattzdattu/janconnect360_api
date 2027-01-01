@@ -84,22 +84,24 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function downloadFile(fileId, fileName) {
-    fetch('<?= $base ?>api/v1/files/' + encodeURIComponent(fileId) + '/download', {
-      headers: { 'Authorization': 'Bearer ' + JanAuth.getToken() }
-    }).then(function (res) {
-      if (!res.ok) throw new Error('Download failed');
-      return res.blob();
-    }).then(function (blob) {
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = fileName || ('document-' + fileId);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }).catch(function () {
-      JanUI.swalError('Download Failed', 'Unable to download supporting document.');
+    jQuery.ajax({
+      url: '<?= $base ?>api/v1/files/' + encodeURIComponent(fileId) + '/download',
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + JanAuth.getToken() },
+      xhrFields: { responseType: 'blob' },
+      success: function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = fileName || ('document-' + fileId);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      },
+      error: function () {
+        JanUI.swalError('Download Failed', 'Unable to download supporting document.');
+      }
     });
   }
 
