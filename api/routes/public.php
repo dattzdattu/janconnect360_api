@@ -22,8 +22,38 @@ function find_public_workspace($slug)
 
 function handle_public_home($slug)
 {
-    $ws = find_public_workspace($slug);
     $pdo = get_db();
+    if ($slug === 'all') {
+        $wsCount = (int) $pdo->query("SELECT COUNT(*) FROM workspaces WHERE status = 'active' AND public_enabled = 1")->fetchColumn();
+        $wardCount = (int) $pdo->query("SELECT COUNT(*) FROM wards w INNER JOIN workspaces ws ON ws.id = w.workspace_id WHERE ws.status = 'active' AND ws.public_enabled = 1")->fetchColumn();
+        $total_cases = (int) $pdo->query("SELECT COUNT(*) FROM cases c INNER JOIN workspaces ws ON ws.id = c.workspace_id WHERE ws.status = 'active' AND ws.public_enabled = 1")->fetchColumn();
+        $resolved_cases = (int) $pdo->query("SELECT COUNT(*) FROM cases c INNER JOIN workspaces ws ON ws.id = c.workspace_id WHERE ws.status = 'active' AND ws.public_enabled = 1 AND c.status IN ('resolved', 'closed')")->fetchColumn();
+        $jobsCount = (int) $pdo->query("SELECT COUNT(*) FROM jobs j INNER JOIN workspaces ws ON ws.id = j.workspace_id WHERE ws.status = 'active' AND ws.public_enabled = 1 AND j.status = 'published'")->fetchColumn();
+        $schemesCount = (int) $pdo->query("SELECT COUNT(*) FROM schemes s INNER JOIN workspaces ws ON ws.id = s.workspace_id WHERE ws.status = 'active' AND ws.public_enabled = 1 AND s.status = 'active'")->fetchColumn();
+
+        json_response(200, array(
+            'office' => array(
+                'slug' => 'all',
+                'name' => 'InfiJanConnect360 Public Portal',
+                'assembly_name' => 'All Constituencies',
+                'representative_name' => '',
+                'default_locale' => 'en',
+                'enabled_locales' => get_enabled_locales(),
+                'timezone' => 'Asia/Kolkata',
+                'contact' => null,
+            ),
+            'summary' => array(
+                'constituencies' => $wsCount,
+                'wards' => $wardCount,
+                'requests_received' => $total_cases,
+                'requests_resolved' => $resolved_cases,
+                'open_jobs' => $jobsCount,
+                'active_schemes' => $schemesCount,
+            ),
+        ), null, 'public, max-age=60');
+    }
+
+    $ws = find_public_workspace($slug);
 
     $cstmt = $pdo->prepare("SELECT COUNT(*) AS total FROM cases WHERE workspace_id = ?");
     $cstmt->execute(array($ws['id']));
@@ -53,9 +83,40 @@ function handle_public_home($slug)
 
 function handle_public_case_options($slug)
 {
-    $ws = find_public_workspace($slug);
     $pdo = get_db();
     $locale = get_request_locale();
+
+    if ($slug === 'all') {
+        $cat_stmt = $pdo->prepare(
+            "SELECT MIN(m.id) AS id, m.code, COALESCE(MAX(ml.label), MAX(m.label)) AS label
+             FROM master_values m
+             INNER JOIN workspaces ws ON ws.id = m.workspace_id
+             LEFT JOIN master_labels ml
+               ON ml.workspace_id = m.workspace_id AND ml.master_value_id = m.id AND ml.locale = ?
+             WHERE ws.status = 'active' AND ws.public_enabled = 1 AND m.kind = 'case_categories' AND m.active = 1
+             GROUP BY m.code
+             ORDER BY label ASC"
+        );
+        $cat_stmt->execute(array($locale));
+
+        $ward_stmt = $pdo->query(
+            "SELECT w.id, w.workspace_id, ws.name AS constituency_name, w.ward_code AS code,
+                    CONCAT(ws.assembly_name, ' · ', w.ward_name) AS label
+             FROM wards w
+             INNER JOIN workspaces ws ON ws.id = w.workspace_id
+             WHERE ws.status = 'active' AND ws.public_enabled = 1
+             ORDER BY ws.assembly_name ASC, w.ward_code ASC"
+        );
+
+        json_response(200, array(
+            'categories' => $cat_stmt->fetchAll(),
+            'wards' => $ward_stmt->fetchAll(),
+            'preferred_channels' => array('in_app', 'email', 'sms', 'whatsapp', 'phone'),
+            'locale' => $locale,
+        ), null, 'public, max-age=120');
+    }
+
+    $ws = find_public_workspace($slug);
 
     $cat_stmt = $pdo->prepare(
         "SELECT m.id, m.code, COALESCE(ml.label, m.label) AS label
@@ -80,7 +141,6 @@ function handle_public_case_options($slug)
 
 function handle_public_create_case($slug)
 {
-    $ws = find_public_workspace($slug);
     $input = get_json_input();
     $errors = array();
 
@@ -97,6 +157,32 @@ function handle_public_create_case($slug)
     }
 
     $pdo = get_db();
+    if ($slug === 'all') {
+        $wstmt = $pdo->prepare(
+            "SELECT ws.id, ws.slug, ws.name FROM wards w
+             INNER JOIN workspaces ws ON ws.id = w.workspace_id
+             WHERE w.id = ? AND ws.status = 'active' AND ws.public_enabled = 1 LIMIT 1"
+        );
+        $wstmt->execute(array($ward_id));
+        $ws = $wstmt->fetch();
+        if (!$ws) {
+            json_error(422, 'invalid_field', 'Selected ward is invalid.');
+        }
+        // Map selected category_id (which may belong to another workspace) by code into $ws['id']
+        $cstmt = $pdo->prepare("SELECT code FROM master_values WHERE id = ? LIMIT 1");
+        $cstmt->execute(array($category_id));
+        $catCode = $cstmt->fetchColumn();
+        if ($catCode) {
+            $mstmt = $pdo->prepare("SELECT id FROM master_values WHERE workspace_id = ? AND kind = 'case_categories' AND code = ? AND active = 1 LIMIT 1");
+            $mstmt->execute(array($ws['id'], $catCode));
+            $mappedCat = $mstmt->fetchColumn();
+            if ($mappedCat) {
+                $category_id = (int) $mappedCat;
+            }
+        }
+    } else {
+        $ws = find_public_workspace($slug);
+    }
     $istmt = $pdo->prepare(
         "SELECT id FROM master_values WHERE workspace_id = ? AND kind = 'intake_channels' AND code = 'public_web' AND active = 1 LIMIT 1"
     );
@@ -106,7 +192,6 @@ function handle_public_create_case($slug)
         json_error(500, 'configuration_error', 'Public intake channel is not configured for this workspace.');
     }
 
-    $case_id = generate_uuid();
     $ref = generate_ref('PUB');
     // One-time high-entropy secret returned only once; stored hashed in case_claims
     $tracking_secret = bin2hex(random_bytes(16));
@@ -117,22 +202,23 @@ function handle_public_create_case($slug)
     try {
         $pdo->prepare(
             "INSERT INTO cases
-             (id, workspace_id, reference, title, category_id, ward_id, intake_id, landmark, preferred_channel, description, priority, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'normal', 'received')"
+             (workspace_id, reference, title, category_id, ward_id, intake_id, landmark, preferred_channel, description, priority, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'normal', 'received')"
         )->execute(array(
-            $case_id, $ws['id'], $ref, $title, $category_id, $ward_id, $intake['id'],
+            $ws['id'], $ref, $title, $category_id, $ward_id, $intake['id'],
             $landmark, $preferred_channel, $description,
         ));
+        $case_id = (int) $pdo->lastInsertId();
 
         $pdo->prepare(
-            "INSERT INTO case_claims (id, workspace_id, case_id, secret_digest, expires_at)
-             VALUES (?, ?, ?, ?, ?)"
-        )->execute(array(generate_uuid(), $ws['id'], $case_id, $secret_digest, $claim_expires));
+            "INSERT INTO case_claims (workspace_id, case_id, secret_digest, expires_at)
+             VALUES (?, ?, ?, ?)"
+        )->execute(array($ws['id'], $case_id, $secret_digest, $claim_expires));
 
         $pdo->prepare(
-            "INSERT INTO case_updates (id, workspace_id, case_id, actor_user_id, event_type, from_status, to_status, visibility, note)
-             VALUES (?, ?, ?, NULL, 'received', NULL, 'received', 'requester', ?)"
-        )->execute(array(generate_uuid(), $ws['id'], $case_id, "Public request received with reference $ref."));
+            "INSERT INTO case_updates (workspace_id, case_id, actor_user_id, event_type, from_status, to_status, visibility, note)
+             VALUES (?, ?, NULL, 'received', NULL, 'received', 'requester', ?)"
+        )->execute(array($ws['id'], $case_id, "Public request received with reference $ref."));
 
         write_outbox($pdo, $ws['id'], 'case.public_received', 'case', $case_id, 'case.public_received.' . $case_id, array('reference' => $ref));
         $pdo->commit();
@@ -151,7 +237,6 @@ function handle_public_create_case($slug)
 
 function handle_public_track_case($slug)
 {
-    $ws = find_public_workspace($slug);
     $input = get_json_input();
     $errors = array();
     $reference = strtoupper(req_str($input, 'reference', 40, $errors));
@@ -161,17 +246,36 @@ function handle_public_track_case($slug)
     }
 
     $pdo = get_db();
-    $stmt = $pdo->prepare(
-        "SELECT c.id, c.reference, c.status, c.created_at, c.updated_at, w.ward_name,
-                cc.secret_digest, cc.expires_at, cc.revoked_at
-         FROM cases c
-         INNER JOIN case_claims cc ON cc.workspace_id = c.workspace_id AND cc.case_id = c.id
-         LEFT JOIN wards w ON w.workspace_id = c.workspace_id AND w.id = c.ward_id
-         WHERE c.workspace_id = ? AND c.reference = ?
-         LIMIT 1"
-    );
-    $stmt->execute(array($ws['id'], $reference));
-    $row = $stmt->fetch();
+    if ($slug === 'all') {
+        $stmt = $pdo->prepare(
+            "SELECT c.id, c.workspace_id, c.reference, c.status, c.created_at, c.updated_at,
+                    CONCAT(ws.assembly_name, ' · ', w.ward_name) AS ward_name,
+                    cc.secret_digest, cc.expires_at, cc.revoked_at
+             FROM cases c
+             INNER JOIN workspaces ws ON ws.id = c.workspace_id
+             INNER JOIN case_claims cc ON cc.workspace_id = c.workspace_id AND cc.case_id = c.id
+             LEFT JOIN wards w ON w.workspace_id = c.workspace_id AND w.id = c.ward_id
+             WHERE ws.status = 'active' AND ws.public_enabled = 1 AND c.reference = ?
+             LIMIT 1"
+        );
+        $stmt->execute(array($reference));
+        $row = $stmt->fetch();
+        $wsId = $row ? $row['workspace_id'] : 0;
+    } else {
+        $ws = find_public_workspace($slug);
+        $wsId = $ws['id'];
+        $stmt = $pdo->prepare(
+            "SELECT c.id, c.workspace_id, c.reference, c.status, c.created_at, c.updated_at, w.ward_name,
+                    cc.secret_digest, cc.expires_at, cc.revoked_at
+             FROM cases c
+             INNER JOIN case_claims cc ON cc.workspace_id = c.workspace_id AND cc.case_id = c.id
+             LEFT JOIN wards w ON w.workspace_id = c.workspace_id AND w.id = c.ward_id
+             WHERE c.workspace_id = ? AND c.reference = ?
+             LIMIT 1"
+        );
+        $stmt->execute(array($wsId, $reference));
+        $row = $stmt->fetch();
+    }
 
     $given_digest = hash('sha256', $tracking_secret);
     if (
@@ -190,7 +294,7 @@ function handle_public_track_case($slug)
          WHERE workspace_id = ? AND case_id = ? AND visibility = 'requester'
          ORDER BY created_at ASC"
     );
-    $ustmt->execute(array($ws['id'], $row['id']));
+    $ustmt->execute(array($wsId, $row['id']));
     $updates = array();
     foreach ($ustmt->fetchAll() as $u) {
         $updates[] = array(
@@ -214,39 +318,55 @@ function handle_public_track_case($slug)
 
 function handle_public_content_list($slug, $kind)
 {
-    $ws = find_public_workspace($slug);
     $pdo = get_db();
+    $all = ($slug === 'all');
+    $ws = $all ? null : find_public_workspace($slug);
 
-    if ($kind === 'projects') {
-        $stmt = $pdo->prepare(
-            "SELECT id, title, status, completion_pct, current_milestone, target_on, details
-             FROM projects WHERE workspace_id = ? AND public_status = 'published' ORDER BY created_at DESC LIMIT 50"
-        );
-        $stmt->execute(array($ws['id']));
-        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
-    }
-    if ($kind === 'programmes') {
-        $stmt = $pdo->prepare(
-            "SELECT id, title, programme_area, event_on, start_time, venue, status, youtube_url, details
-             FROM programmes WHERE workspace_id = ? AND public_status = 'published' ORDER BY event_on DESC LIMIT 50"
-        );
-        $stmt->execute(array($ws['id']));
-        json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
-    }
     if ($kind === 'schemes') {
-        $stmt = $pdo->prepare(
-            "SELECT id, title, service_category, eligibility, required_documents, application_link, deadline_on, details
-             FROM schemes WHERE workspace_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 50"
-        );
-        $stmt->execute(array($ws['id']));
+        if ($all) {
+            $stmt = $pdo->query(
+                "SELECT s.id, ws.assembly_name AS constituency_name, s.title, s.service_category,
+                        s.eligibility, s.required_documents, s.application_link, s.deadline_on, s.details
+                 FROM schemes s
+                 INNER JOIN workspaces ws ON ws.id = s.workspace_id
+                 WHERE ws.status = 'active' AND ws.public_enabled = 1 AND s.status = 'active'
+                 ORDER BY s.created_at DESC LIMIT 100"
+            );
+        } else {
+            $stmt = $pdo->prepare(
+                "SELECT id, title, service_category, eligibility, required_documents, application_link, deadline_on, details
+                 FROM schemes WHERE workspace_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 50"
+            );
+            $stmt->execute(array($ws['id']));
+        }
         json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
     }
     if ($kind === 'jobs') {
-        $stmt = $pdo->prepare(
-            "SELECT id, title, employer, deadline_on, openings, pay_information, description, requirements
-             FROM jobs WHERE workspace_id = ? AND status = 'published' ORDER BY deadline_on ASC LIMIT 50"
-        );
-        $stmt->execute(array($ws['id']));
+        if ($all) {
+            $stmt = $pdo->query(
+                "SELECT j.id, ws.assembly_name AS constituency_name, j.title, j.employer, j.ward_id,
+                        w.ward_name, j.employment_type_id, m.label AS employment_type_label,
+                        j.deadline_on, j.openings, j.pay_information, j.status, j.description, j.requirements
+                 FROM jobs j
+                 INNER JOIN workspaces ws ON ws.id = j.workspace_id
+                 LEFT JOIN wards w ON w.workspace_id = j.workspace_id AND w.id = j.ward_id
+                 LEFT JOIN master_values m ON m.workspace_id = j.workspace_id AND m.id = j.employment_type_id
+                 WHERE ws.status = 'active' AND ws.public_enabled = 1 AND j.status IN ('published', 'closed')
+                 ORDER BY j.deadline_on ASC LIMIT 100"
+            );
+        } else {
+            $stmt = $pdo->prepare(
+                "SELECT j.id, j.title, j.employer, j.ward_id, w.ward_name, j.employment_type_id,
+                        m.label AS employment_type_label, j.deadline_on, j.openings, j.pay_information,
+                        j.status, j.description, j.requirements
+                 FROM jobs j
+                 LEFT JOIN wards w ON w.workspace_id = j.workspace_id AND w.id = j.ward_id
+                 LEFT JOIN master_values m ON m.workspace_id = j.workspace_id AND m.id = j.employment_type_id
+                 WHERE j.workspace_id = ? AND j.status IN ('published', 'closed')
+                 ORDER BY j.deadline_on ASC LIMIT 50"
+            );
+            $stmt->execute(array($ws['id']));
+        }
         json_response(200, array('kind' => $kind, 'items' => $stmt->fetchAll()), null, 'public, max-age=60');
     }
     if ($kind === 'notices') {

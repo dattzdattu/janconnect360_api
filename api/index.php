@@ -224,8 +224,10 @@ if (match_route('POST', '/v1/jobs', $method, $path, $m)) { handle_create_job(); 
 if (match_route('POST', '/v1/jobs/([^/]+)/publication', $method, $path, $m)) { handle_publish_job($m[1]); }
 if (match_route('POST', '/v1/jobs/([^/]+)/applications', $method, $path, $m)) { handle_apply_job($m[1]); }
 if (match_route('GET', '/v1/jobs/([^/]+)', $method, $path, $m)) { handle_get_job($m[1]); }
+if (match_route('PATCH', '/v1/jobs/([^/]+)', $method, $path, $m)) { handle_update_job($m[1]); }
 
 if (match_route('GET', '/v1/job-applications', $method, $path, $m)) { handle_list_job_applications(); }
+if (match_route('GET', '/v1/job-applications/([^/]+)', $method, $path, $m)) { handle_get_job_application($m[1]); }
 if (match_route('POST', '/v1/job-applications/([^/]+)/transition', $method, $path, $m)) { handle_transition_job_application($m[1]); }
 
 if (match_route('GET', '/v1/me/work-profile', $method, $path, $m)) { handle_get_my_work_profile(); }
@@ -239,6 +241,7 @@ if (match_route('POST', '/v1/projects/([^/]+)/publication', $method, $path, $m))
 if (match_route('GET', '/v1/projects/([^/]+)/progress', $method, $path, $m)) { handle_list_project_progress($m[1]); }
 if (match_route('POST', '/v1/projects/([^/]+)/progress', $method, $path, $m)) { handle_create_project_progress($m[1]); }
 if (match_route('GET', '/v1/projects/([^/]+)', $method, $path, $m)) { handle_get_project($m[1]); }
+if (match_route('PATCH', '/v1/projects/([^/]+)', $method, $path, $m)) { handle_update_project($m[1]); }
 
 if (match_route('GET', '/v1/development-plans', $method, $path, $m)) { handle_list_development_plans(); }
 if (match_route('POST', '/v1/development-plans', $method, $path, $m)) { handle_create_development_plan(); }

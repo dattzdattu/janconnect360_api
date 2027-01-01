@@ -36,6 +36,18 @@
       <span>Appointments</span>
     </a>
 
+    <div class="side-section">Office &amp; Field</div>
+    <a href="<?= $base ?>frontend/modules/projects/list.php" class="navlink <?= $active === 'projects' ? 'active' : '' ?>">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+      <span>Development Works</span>
+    </a>
+
+    <div class="side-section">Jobs &amp; Livelihoods</div>
+    <a href="<?= $base ?>frontend/modules/jobs/list.php" class="navlink <?= $active === 'jobs' ? 'active' : '' ?>">
+      <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+      <span>Job Portal</span>
+    </a>
+
     <div class="side-section">Administration</div>
     <a href="<?= $base ?>frontend/modules/workspaces/list.php" class="navlink <?= $active === 'workspaces' ? 'active' : '' ?>">
       <svg class="icon" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9v2m6-2v2m-6 4v2m6-2v2"/></svg>
