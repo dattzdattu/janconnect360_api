@@ -14,6 +14,7 @@ include __DIR__ . '/../../includes/topbar.php';
   </div>
   <div class="row">
     <a class="btn primary" id="progressBtn" href="list.php">+ Record Progress</a>
+    <button type="button" class="btn" id="pubBtn" hidden>Publish</button>
     <a class="btn" id="editBtn" href="list.php">Edit</a>
     <a class="btn" href="list.php">Back to Works</a>
   </div>
@@ -60,6 +61,10 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('progressBtn').href = 'progress.php?id=' + encodeURIComponent(id);
   document.getElementById('progressBtn2').href = 'progress.php?id=' + encodeURIComponent(id);
 
+  var pubBtn = document.getElementById('pubBtn');
+  var currentVer = '1';
+  var currentPub = 'private';
+
   function downloadFile(fileId, fileName) {
     jQuery.ajax({
       url: '<?= $base ?>api/v1/files/' + encodeURIComponent(fileId) + '/download',
@@ -104,9 +109,14 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       var p = pRes.data;
+      currentVer = p.row_version || '1';
+      currentPub = p.public_status || 'private';
 
       document.getElementById('pageTitle').textContent = p.title;
       document.getElementById('pageSub').textContent = (p.department_label || '') + (p.ward_name ? ' · ' + p.ward_name : '');
+
+      pubBtn.hidden = false;
+      pubBtn.textContent = (currentPub === 'published') ? 'Withdraw from Public' : 'Publish to Public';
 
       var pct = Math.max(0, Math.min(100, parseInt(p.completion_pct || 0, 10)));
       document.getElementById('progressBarWrap').innerHTML =
@@ -115,13 +125,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
       grid.innerHTML =
         '<div class="detail-item"><span class="detail-label">Status</span><div class="detail-val">' + JanUI.pill(p.status) + '</div></div>' +
-        '<div class="detail-item"><span class="detail-label">Completion Target</span><div class="detail-val">' + JanUI.esc(JanUI.formatDate(p.target_on)) + '</div></div>' +
+        '<div class="detail-item"><span class="detail-label">Public Visibility</span><div class="detail-val">' + JanUI.pill(currentPub) + '</div></div>' +
         '<div class="detail-item"><span class="detail-label">Department</span><div class="detail-val">' + JanUI.esc(p.department_label || '-') + '</div></div>' +
         '<div class="detail-item"><span class="detail-label">Ward</span><div class="detail-val">' + JanUI.esc(p.ward_name || '-') + '</div></div>' +
+        '<div class="detail-item"><span class="detail-label">Completion Target</span><div class="detail-val">' + JanUI.esc(JanUI.formatDate(p.target_on)) + '</div></div>' +
         '<div class="detail-item"><span class="detail-label">Current Milestone</span><div class="detail-val">' + JanUI.esc(p.current_milestone || '-') + '</div></div>' +
-        '<div class="detail-item"><span class="detail-label">Updated</span><div class="detail-val">' + JanUI.esc(JanUI.formatDate(p.updated_at)) + '</div></div>' +
-        '<div class="detail-item" style="grid-column:1/-1"><span class="detail-label">Supporting Document</span><div class="detail-val">' +
-          (p.file_id ? '<button type="button" class="btn small" data-dl-id="' + JanUI.esc(p.file_id) + '" data-dl-name="' + JanUI.esc(p.file_name || 'document') + '">Download ' + JanUI.esc(p.file_name || 'Document') + '</button>' : '-') + '</div></div>';
+        '<div class="detail-item"><span class="detail-label">Supporting Document</span><div class="detail-val">' +
+          (p.file_id ? '<button type="button" class="btn small" data-dl-id="' + JanUI.esc(p.file_id) + '" data-dl-name="' + JanUI.esc(p.file_name || 'document') + '">Download ' + JanUI.esc(p.file_name || 'Document') + '</button>' : '-') + '</div></div>' +
+        '<div class="detail-item"><span class="detail-label">Updated</span><div class="detail-val">' + JanUI.esc(JanUI.formatDate(p.updated_at)) + '</div></div>';
 
       document.getElementById('vDetails').textContent = p.details || '-';
 
@@ -172,6 +183,22 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     });
   }
+
+  pubBtn.addEventListener('click', function () {
+    var nextPub = (currentPub === 'published') ? 'withdrawn' : 'published';
+    var verb = (nextPub === 'published') ? 'Publish' : 'Withdraw';
+    JanUI.swalConfirm(verb + ' Development Work?', 'Set public visibility to "' + nextPub + '".', 'Yes, ' + verb).then(function (r) {
+      if (!r.isConfirmed) return;
+      JanApi.post('projects/' + encodeURIComponent(id) + '/publication', { public_status: nextPub }, { 'If-Match': '"' + currentVer + '"' }).then(function (res) {
+        if (!res.ok) {
+          JanUI.swalError('Failed', res.message || 'Unable to update public status.');
+          return;
+        }
+        JanUI.swalSuccess('Updated', 'Public visibility is now ' + nextPub + '.');
+        loadPage();
+      });
+    });
+  });
 
   loadPage();
 });

@@ -59,7 +59,7 @@ include __DIR__ . '/frontend/includes/header.php';
 
       <button type="submit" class="btn primary" id="loginSubmitBtn" style="width:100%" data-t="Sign in">Sign in</button>
       <div style="text-align:center">
-        <a href="index.php" class="minor" style="font-size:.82rem;text-decoration:none">← Visit Public Constituency Portal</a>
+        <a href="public.php" class="minor" style="font-size:.82rem;text-decoration:none">← View Public Constituency</a>
       </div>
     </form>
   </section>

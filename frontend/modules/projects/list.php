@@ -143,6 +143,10 @@ document.addEventListener('DOMContentLoaded', function () {
         '<div style="width:' + pct + '%;height:100%;background:var(--purple)"></div></div>' +
         '<small><strong>' + pct + '%</strong></small></div>';
 
+      var pubBadge = p.public_status === 'published'
+        ? ' <span class="badge active">Public</span>'
+        : '';
+
       return '<tr>' +
         '<td><strong>' + JanUI.esc(p.title) + '</strong>' +
           (p.current_milestone ? '<div class="minor">' + JanUI.esc(p.current_milestone) + '</div>' : '') + '</td>' +
@@ -150,7 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
         '<td>' + bar + '</td>' +
         '<td>' + formatMoney(p.approved_budget) + '<div class="minor">Spent: ' + formatMoney(p.recorded_spend) + '</div></td>' +
         '<td>' + JanUI.esc(JanUI.formatDate(p.target_on)) + '</td>' +
-        '<td>' + JanUI.pill(p.status) + '</td>' +
+        '<td>' + JanUI.pill(p.status) + pubBadge + '</td>' +
         '<td><div class="actions">' +
           '<a class="btn small" href="view.php?id=' + encodeURIComponent(p.id) + '">View</a>' +
           '<a class="btn small" href="edit.php?id=' + encodeURIComponent(p.id) + '">Edit</a>' +

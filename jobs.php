@@ -11,14 +11,14 @@ include __DIR__ . '/frontend/includes/public_nav.php';
     <div>
       <div class="overline">Public Web</div>
       <h1>Job portal</h1>
-      <p>Find opportunities announced by constituency offices across all wards.</p>
+      <p>Find opportunities announced by your constituency office.</p>
     </div>
   </div>
 
   <div class="card">
     <div class="filters-bar">
       <div class="filter-search">
-        <input type="text" id="filterQuery" placeholder="Search title, employer, constituency, or ward...">
+        <input type="text" id="filterQuery" placeholder="Search title, employer, ward, or skills...">
       </div>
       <div class="filter-select" style="min-width:170px">
         <select id="filterStatus" class="no-select2">
@@ -35,27 +35,9 @@ include __DIR__ . '/frontend/includes/public_nav.php';
     </div>
     <div id="pubJobsPagination" class="pagination-bar" hidden></div>
   </div>
-
-  <div class="card" id="jobDetailCard" hidden>
-    <div class="row between" style="margin-bottom:12px">
-      <div>
-        <div class="overline" id="jdMeta">-</div>
-        <h2 id="jdTitle" style="margin:2px 0 0"></h2>
-      </div>
-      <button type="button" class="btn small" id="closeDetailBtn">Close</button>
-    </div>
-    <div class="grid-2" id="jdGrid" style="margin-bottom:14px"></div>
-    <div class="detail-item" style="margin-bottom:10px">
-      <span class="detail-label">Job Description</span>
-      <div class="detail-val" id="jdDesc">-</div>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Requirements</span>
-      <div class="detail-val" id="jdReq">-</div>
-    </div>
-  </div>
 </div>
 
+</div>
 </div>
 <?php include __DIR__ . '/frontend/includes/footer.php'; ?>
 <script>
@@ -64,24 +46,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var pager = document.getElementById('pubJobsPagination');
   var queryInput = document.getElementById('filterQuery');
   var statusSel = document.getElementById('filterStatus');
-  var detailCard = document.getElementById('jobDetailCard');
   var allJobs = [];
   var currentPage = 1;
   var pageSize = 9;
-
-  function openDetail(job) {
-    document.getElementById('jdMeta').textContent = (job.constituency_name || '') + (job.ward_name ? ' · ' + job.ward_name : '');
-    document.getElementById('jdTitle').textContent = job.title;
-    document.getElementById('jdGrid').innerHTML =
-      '<div class="detail-item"><span class="detail-label">Employer</span><div class="detail-val">' + JanUI.esc(job.employer || '-') + '</div></div>' +
-      '<div class="detail-item"><span class="detail-label">Employment Type</span><div class="detail-val">' + JanUI.esc(job.employment_type_label || '-') + '</div></div>' +
-      '<div class="detail-item"><span class="detail-label">Application Deadline</span><div class="detail-val">' + JanUI.esc(JanUI.formatDate(job.deadline_on)) + '</div></div>' +
-      '<div class="detail-item"><span class="detail-label">Openings · Pay</span><div class="detail-val">' + JanUI.esc(String(job.openings || 1)) + (job.pay_information ? ' · ' + JanUI.esc(job.pay_information) : '') + '</div></div>';
-    document.getElementById('jdDesc').textContent = job.description || '-';
-    document.getElementById('jdReq').textContent = job.requirements || '-';
-    detailCard.hidden = false;
-    detailCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
 
   function render() {
     var q = queryInput.value.trim().toLowerCase();
@@ -89,7 +56,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var list = allJobs.filter(function (j) {
       if (st && j.status !== st) return false;
       if (!q) return true;
-      var hay = [j.title, j.employer, j.constituency_name, j.ward_name, j.employment_type_label, j.description, j.requirements].join(' ').toLowerCase();
+      var hay = [j.title, j.employer, j.ward_name, j.employment_type_label, j.description, j.requirements].join(' ').toLowerCase();
       return hay.indexOf(q) !== -1;
     });
 
@@ -111,10 +78,10 @@ document.addEventListener('DOMContentLoaded', function () {
         '<div>' +
           '<span class="' + stClass + '">' + stLabel + '</span>' +
           '<h3 style="margin:8px 0 4px;font-size:1.02rem">' + JanUI.esc(j.title) + '</h3>' +
-          '<div class="minor">' + JanUI.esc(j.employer) + (j.constituency_name ? ' · ' + JanUI.esc(j.constituency_name) : '') + (j.ward_name ? ' · ' + JanUI.esc(j.ward_name) : '') + '</div>' +
+          '<div class="minor">' + JanUI.esc(j.employer) + (j.ward_name ? ' · ' + JanUI.esc(j.ward_name) : '') + '</div>' +
           '<div class="minor" style="margin-top:6px">' + JanUI.esc(j.employment_type_label || 'Open') + ' · ' + JanUI.esc(JanUI.formatDate(j.deadline_on)) + '</div>' +
         '</div>' +
-        '<div><button type="button" class="btn small" data-job-idx="' + allJobs.indexOf(j) + '">View opportunity</button></div>' +
+        '<div><a class="btn small" href="job_view.php?id=' + encodeURIComponent(j.id) + '">View opportunity</a></div>' +
       '</article>';
     }).join('');
 
@@ -122,18 +89,15 @@ document.addEventListener('DOMContentLoaded', function () {
       currentPage = p;
       render();
     });
-
-    grid.querySelectorAll('button[data-job-idx]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var job = allJobs[parseInt(this.getAttribute('data-job-idx'), 10)];
-        if (job) openDetail(job);
-      });
-    });
   }
 
-  JanApi.get('public/all/content/jobs').then(function (res) {
-    allJobs = (res.ok && res.data && Array.isArray(res.data.items)) ? res.data.items : [];
-    render();
+  JanPublic.init(function (slug) {
+    if (!slug) return;
+    grid.innerHTML = '<div class="minor">Loading job opportunities...</div>';
+    JanApi.get('public/' + encodeURIComponent(slug) + '/content/jobs').then(function (res) {
+      allJobs = (res.ok && res.data && Array.isArray(res.data.items)) ? res.data.items : [];
+      render();
+    });
   });
 
   queryInput.addEventListener('input', function () { currentPage = 1; render(); });
@@ -143,9 +107,6 @@ document.addEventListener('DOMContentLoaded', function () {
     statusSel.value = '';
     currentPage = 1;
     render();
-  });
-  document.getElementById('closeDetailBtn').addEventListener('click', function () {
-    detailCard.hidden = true;
   });
 });
 </script>

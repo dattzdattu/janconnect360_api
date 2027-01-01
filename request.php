@@ -84,12 +84,13 @@ include __DIR__ . '/frontend/includes/public_nav.php';
 
       <div class="form-actions">
         <button type="submit" class="btn primary" id="submitBtn">Submit Request</button>
-        <a class="btn" href="index.php">Cancel</a>
+        <a class="btn" href="public.php">Cancel</a>
       </div>
     </form>
   </div>
 </div>
 
+</div>
 </div>
 <?php include __DIR__ . '/frontend/includes/footer.php'; ?>
 <script>
@@ -101,20 +102,26 @@ document.addEventListener('DOMContentLoaded', function () {
   var wardSel = document.getElementById('rWard');
   var submitBtn = document.getElementById('submitBtn');
 
-  JanApi.get('public/all/forms/cases/options').then(function (res) {
-    if (!res.ok || !res.data) return;
-    var cats = res.data.categories || [];
-    var wards = res.data.wards || [];
-    catSel.innerHTML = '<option value="">Select category...</option>' + cats.map(function (c) {
-      return '<option value="' + JanUI.esc(c.id) + '">' + JanUI.esc(c.label) + '</option>';
-    }).join('');
-    wardSel.innerHTML = '<option value="">Select constituency &amp; ward...</option>' + wards.map(function (w) {
-      return '<option value="' + JanUI.esc(w.id) + '">' + JanUI.esc(w.label) + '</option>';
-    }).join('');
-  });
+  function loadOptions(slug) {
+    if (!slug) return;
+    JanApi.get('public/' + encodeURIComponent(slug) + '/forms/cases/options').then(function (res) {
+      if (!res.ok || !res.data) return;
+      var cats = res.data.categories || [];
+      var wards = res.data.wards || [];
+      catSel.innerHTML = '<option value="">Select category...</option>' + cats.map(function (c) {
+        return '<option value="' + JanUI.esc(c.id) + '">' + JanUI.esc(c.label) + '</option>';
+      }).join('');
+      wardSel.innerHTML = '<option value="">Select ward...</option>' + wards.map(function (w) {
+        return '<option value="' + JanUI.esc(w.id) + '">' + JanUI.esc((w.code ? w.code + ' · ' : '') + w.label) + '</option>';
+      }).join('');
+    });
+  }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    var slug = JanPublic.getSlug();
+    if (!slug) return;
+
     var payload = {
       title: document.getElementById('rTitle').value.trim(),
       category_id: catSel.value ? parseInt(catSel.value, 10) : '',
@@ -130,7 +137,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     submitBtn.disabled = true;
-    JanApi.post('public/all/cases', payload).then(function (res) {
+    JanApi.post('public/' + encodeURIComponent(slug) + '/cases', payload).then(function (res) {
       submitBtn.disabled = false;
       if (!res.ok || !res.data) {
         JanValidate.showErrors(form, res.errors, res.message || 'Unable to submit request.');
@@ -151,5 +158,7 @@ document.addEventListener('DOMContentLoaded', function () {
     receiptCard.hidden = true;
     formCard.hidden = false;
   });
+
+  JanPublic.init(loadOptions);
 });
 </script>
