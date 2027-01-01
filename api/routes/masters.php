@@ -9,6 +9,7 @@ function get_valid_master_kinds()
         'case_categories', 'departments', 'intake_channels', 'employment_types',
         'industries', 'skills', 'task_types', 'programme_categories',
         'work_situations', 'donor_contact_channels',
+        'service_categories', 'required_documents',
     );
 }
 

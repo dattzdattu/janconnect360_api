@@ -1,4 +1,4 @@
-/* api.js - Fetch wrapper for /api/v1/* with Bearer auth, Accept-Language & ETag/If-Match */
+/* api.js - jQuery $.ajax wrapper for /api/v1/* with Bearer auth, Accept-Language & ETag/If-Match */
 window.JanApi = (function () {
   'use strict';
 
@@ -27,41 +27,86 @@ window.JanApi = (function () {
     if (token) {
       headers['Authorization'] = 'Bearer ' + token;
     }
-    if (!isFormData && body !== undefined && body !== null && method !== 'GET') {
-      headers['Content-Type'] = 'application/json';
-    }
 
-    var options = { method: method, headers: headers };
+    var ajaxOpts = {
+      url: buildUrl(endpoint),
+      method: method,
+      headers: headers,
+      dataType: 'text'
+    };
+
     if (body !== undefined && body !== null && method !== 'GET') {
-      options.body = isFormData ? body : JSON.stringify(body);
+      if (isFormData) {
+        ajaxOpts.data = body;
+        ajaxOpts.processData = false;
+        ajaxOpts.contentType = false;
+      } else {
+        ajaxOpts.data = JSON.stringify(body);
+        ajaxOpts.contentType = 'application/json';
+      }
     }
 
-    return fetch(buildUrl(endpoint), options).then(function (res) {
-      if (res.status === 401 && endpoint.indexOf('auth/') !== 0) {
-        if (window.JanAuth) JanAuth.clearSession();
-        location.href = getBase() + 'login.php?err=session_expired';
-        return { ok: false, status: 401, data: null, message: 'Session expired', errors: null };
-      }
+    return new Promise(function (resolve) {
+      jQuery.ajax(ajaxOpts)
+        .done(function (raw, _textStatus, xhr) {
+          var status = xhr ? xhr.status : 200;
+          var etag = xhr ? xhr.getResponseHeader('ETag') : null;
 
-      if (res.status === 204) {
-        return { ok: true, status: 204, data: null, etag: res.headers.get('ETag'), message: '', errors: null };
-      }
+          if (status === 204) {
+            resolve({ ok: true, status: 204, data: null, etag: etag, message: '', errors: null });
+            return;
+          }
 
-      return res.json().catch(function () {
-        return { message: 'Invalid server response' };
-      }).then(function (json) {
-        return {
-          ok: res.ok,
-          status: res.status,
-          data: res.ok ? json : null,
-          etag: res.headers.get('ETag'),
-          code: json.code || '',
-          message: json.message || '',
-          errors: json.field_errors || null
-        };
-      });
-    }).catch(function () {
-      return { ok: false, status: 0, data: null, message: 'Network error. Please check your connection.', errors: null };
+          var json;
+          try {
+            json = raw ? JSON.parse(raw) : {};
+          } catch (e) {
+            resolve({ ok: false, status: status, data: null, etag: etag, code: '', message: 'Invalid server response', errors: null });
+            return;
+          }
+
+          resolve({
+            ok: true,
+            status: status,
+            data: json,
+            etag: etag,
+            code: json.code || '',
+            message: json.message || '',
+            errors: json.field_errors || null
+          });
+        })
+        .fail(function (xhr) {
+          var status = xhr ? xhr.status : 0;
+          if (status === 0) {
+            resolve({ ok: false, status: 0, data: null, message: 'Network error. Please check your connection.', errors: null });
+            return;
+          }
+
+          if (status === 401 && endpoint.indexOf('auth/') !== 0) {
+            if (window.JanAuth) JanAuth.clearSession();
+            location.href = getBase() + 'login.php?err=session_expired';
+            resolve({ ok: false, status: 401, data: null, message: 'Session expired', errors: null });
+            return;
+          }
+
+          var etag = xhr ? xhr.getResponseHeader('ETag') : null;
+          var json;
+          try {
+            json = (xhr && xhr.responseText) ? JSON.parse(xhr.responseText) : {};
+          } catch (e) {
+            json = { message: 'Invalid server response' };
+          }
+
+          resolve({
+            ok: false,
+            status: status,
+            data: null,
+            etag: etag,
+            code: json.code || '',
+            message: json.message || '',
+            errors: json.field_errors || null
+          });
+        });
     });
   }
 

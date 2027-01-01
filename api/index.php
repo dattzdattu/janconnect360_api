@@ -209,6 +209,7 @@ if (match_route('GET', '/v1/assistance', $method, $path, $m)) { handle_list_assi
 if (match_route('POST', '/v1/assistance', $method, $path, $m)) { handle_create_assistance(); }
 if (match_route('POST', '/v1/assistance/([^/]+)/transition', $method, $path, $m)) { handle_transition_assistance($m[1]); }
 if (match_route('GET', '/v1/assistance/([^/]+)', $method, $path, $m)) { handle_get_assistance($m[1]); }
+if (match_route('PATCH', '/v1/assistance/([^/]+)', $method, $path, $m)) { handle_update_assistance($m[1]); }
 
 // Sprint 3: Blood Donor Registry & Coordination Requests
 if (match_route('PUT', '/v1/me/donor-registration', $method, $path, $m)) { handle_put_my_donor_registration(); }

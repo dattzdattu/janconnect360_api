@@ -91,18 +91,22 @@ window.JanAuth = (function () {
 
   function logout() {
     var token = getToken();
-    if (token) {
-      fetch(baseUrl + 'api/v1/session/sign-out', {
+    var done = function () {
+      clearSession();
+      location.href = baseUrl + 'login.php';
+    };
+    if (token && window.jQuery) {
+      jQuery.ajax({
+        url: baseUrl + 'api/v1/session/sign-out',
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + token
-        },
-        body: '{}'
-      }).catch(function () {});
+        headers: { 'Authorization': 'Bearer ' + token },
+        contentType: 'application/json',
+        data: '{}',
+        complete: done
+      });
+      return;
     }
-    clearSession();
-    location.href = baseUrl + 'login.php';
+    done();
   }
 
   guardPage();

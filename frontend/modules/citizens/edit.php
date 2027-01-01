@@ -450,17 +450,18 @@ document.addEventListener('DOMContentLoaded', function () {
       setSelect(form.relationship_code, r.active_household.relationship_code);
     }
 
-    if (r.photo_file_id) {
-      fetch('<?= $base ?>api/v1/files/' + encodeURIComponent(r.photo_file_id) + '/download', {
-        headers: { 'Authorization': 'Bearer ' + JanAuth.getToken() }
-      }).then(function (resp) {
-        if (!resp.ok) return null;
-        return resp.blob();
-      }).then(function (blob) {
-        if (!blob) return;
-        var img = document.getElementById('editPhotoPreview');
-        img.src = URL.createObjectURL(blob);
-        img.hidden = false;
+    if (r.photo_file_id && window.jQuery) {
+      jQuery.ajax({
+        url: '<?= $base ?>api/v1/files/' + encodeURIComponent(r.photo_file_id) + '/download',
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + JanAuth.getToken() },
+        xhrFields: { responseType: 'blob' },
+        success: function (blob) {
+          if (!blob) return;
+          var img = document.getElementById('editPhotoPreview');
+          img.src = URL.createObjectURL(blob);
+          img.hidden = false;
+        }
       });
     }
   });

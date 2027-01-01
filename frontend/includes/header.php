@@ -18,7 +18,7 @@ $public = $public ?? false;
   <?php endif; ?>
   <link rel="stylesheet" href="<?= $base ?>frontend/assets/css/style.css?v=20261230b">
   <script src="<?= $base ?>frontend/assets/js/language.js?v=20261230b"></script>
-  <script src="<?= $base ?>frontend/assets/js/auth.js?v=20261230b"
+  <script src="<?= $base ?>frontend/assets/js/auth.js?v=20270101a"
     data-base="<?= htmlspecialchars($base) ?>"
     data-public="<?= $public ? '1' : '0' ?>"
     data-portal="<?= htmlspecialchars($portal) ?>"></script>

@@ -13,6 +13,8 @@ function format_appointment($row)
         'ward_name' => isset($row['ward_name']) ? $row['ward_name'] : null,
         'status' => $row['status'],
         'resident_id' => $row['resident_id'],
+        'resident_ref' => isset($row['resident_ref']) ? $row['resident_ref'] : null,
+        'resident_name' => isset($row['resident_name']) ? $row['resident_name'] : null,
         'preferred_on' => $row['preferred_on'],
         'preferred_time' => $row['preferred_time'],
         'confirmed_start' => to_iso_utc($row['confirmed_start']),
@@ -20,6 +22,8 @@ function format_appointment($row)
         'venue_or_url' => $row['venue_or_url'],
         'duration_min' => $row['duration_min'] !== null ? (int) $row['duration_min'] : null,
         'case_id' => $row['case_id'],
+        'case_reference' => isset($row['case_reference']) ? $row['case_reference'] : null,
+        'case_title' => isset($row['case_title']) ? $row['case_title'] : null,
         'accessibility_note' => $row['accessibility_note'],
         'coordinator_user_id' => $row['coordinator_user_id'],
         'coordinator_name' => isset($row['coordinator_name']) ? $row['coordinator_name'] : null,
@@ -42,15 +46,20 @@ function handle_list_appointments()
     $limit = get_limit_param();
     $status = isset($_GET['status']) ? trim($_GET['status']) : '';
     $ward_id = isset($_GET['ward_id']) ? trim($_GET['ward_id']) : '';
+    $q = isset($_GET['q']) ? trim($_GET['q']) : '';
 
-    $scope_key = implode('|', array('appointments', $auth['workspace_id'], $auth['user_id'], $status, $ward_id));
+    $scope_key = implode('|', array('appointments', $auth['workspace_id'], $auth['user_id'], $status, $ward_id, $q));
     $scope_hash = hash('sha256', $scope_key);
     $cursor = decode_cursor($scope_hash);
 
-    $sql = "SELECT a.*, w.ward_name, u.display_name AS coordinator_name
+    $sql = "SELECT a.*, w.ward_name, u.display_name AS coordinator_name,
+                   r.resident_ref, r.display_name AS resident_name,
+                   c.reference AS case_reference, c.title AS case_title
             FROM appointments a
             LEFT JOIN wards w ON w.workspace_id = a.workspace_id AND w.id = a.ward_id
-            LEFT JOIN users u ON u.workspace_id = a.workspace_id AND u.id = a.coordinator_user_id
+            LEFT JOIN users u ON u.id = a.coordinator_user_id
+            LEFT JOIN residents r ON r.workspace_id = a.workspace_id AND r.id = a.resident_id
+            LEFT JOIN cases c ON c.workspace_id = a.workspace_id AND c.id = a.case_id
             WHERE a.workspace_id = ?";
     $params = array($auth['workspace_id']);
 
@@ -77,6 +86,16 @@ function handle_list_appointments()
     if ($ward_id !== '' && is_valid_uuid($ward_id)) {
         $sql .= " AND a.ward_id = ?";
         $params[] = $ward_id;
+    }
+    if ($q !== '') {
+        $like = '%' . $q . '%';
+        $sql .= " AND (a.title LIKE ? OR a.meeting_type LIKE ? OR a.venue_or_url LIKE ? OR r.display_name LIKE ? OR r.resident_ref LIKE ? OR u.display_name LIKE ?)";
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
     }
     if ($cursor !== null) {
         $sql .= " AND (a.created_at < ? OR (a.created_at = ? AND a.id < ?))";
@@ -116,10 +135,14 @@ function handle_get_appointment($id)
 
     $pdo = get_db();
     $stmt = $pdo->prepare(
-        "SELECT a.*, w.ward_name, u.display_name AS coordinator_name
+        "SELECT a.*, w.ward_name, u.display_name AS coordinator_name,
+                r.resident_ref, r.display_name AS resident_name,
+                c.reference AS case_reference, c.title AS case_title
          FROM appointments a
          LEFT JOIN wards w ON w.workspace_id = a.workspace_id AND w.id = a.ward_id
-         LEFT JOIN users u ON u.workspace_id = a.workspace_id AND u.id = a.coordinator_user_id
+         LEFT JOIN users u ON u.id = a.coordinator_user_id
+         LEFT JOIN residents r ON r.workspace_id = a.workspace_id AND r.id = a.resident_id
+         LEFT JOIN cases c ON c.workspace_id = a.workspace_id AND c.id = a.case_id
          WHERE a.workspace_id = ? AND a.id = ? LIMIT 1"
     );
     $stmt->execute(array($auth['workspace_id'], $id));
@@ -162,18 +185,18 @@ function handle_create_appointment()
     }
 
     $pdo = get_db();
-    $id = generate_uuid();
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
             "INSERT INTO appointments
-             (id, workspace_id, title, meeting_type, ward_id, status, resident_id, preferred_on, preferred_time,
+             (workspace_id, title, meeting_type, ward_id, status, resident_id, preferred_on, preferred_time,
               venue_or_url, case_id, accessibility_note, details)
-             VALUES (?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?, ?)"
+             VALUES (?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?, ?)"
         )->execute(array(
-            $id, $auth['workspace_id'], $title, $meeting_type, $ward_id, $resident_id,
+            $auth['workspace_id'], $title, $meeting_type, $ward_id, $resident_id,
             $preferred_on, $preferred_time, $venue, $case_id, $accessibility, $details,
         ));
+        $id = (int) $pdo->lastInsertId();
         write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'appointment.create', 'appointment', $id, 'success');
         $pdo->commit();
     } catch (PDOException $e) {
@@ -181,7 +204,17 @@ function handle_create_appointment()
         json_error(422, 'wrong_scope', 'Invalid ward_id, resident_id, or case_id for this workspace.');
     }
 
-    $stmt = $pdo->prepare("SELECT * FROM appointments WHERE workspace_id = ? AND id = ?");
+    $stmt = $pdo->prepare(
+        "SELECT a.*, w.ward_name, u.display_name AS coordinator_name,
+                r.resident_ref, r.display_name AS resident_name,
+                c.reference AS case_reference, c.title AS case_title
+         FROM appointments a
+         LEFT JOIN wards w ON w.workspace_id = a.workspace_id AND w.id = a.ward_id
+         LEFT JOIN users u ON u.id = a.coordinator_user_id
+         LEFT JOIN residents r ON r.workspace_id = a.workspace_id AND r.id = a.resident_id
+         LEFT JOIN cases c ON c.workspace_id = a.workspace_id AND c.id = a.case_id
+         WHERE a.workspace_id = ? AND a.id = ?"
+    );
     $stmt->execute(array($auth['workspace_id'], $id));
     $row = $stmt->fetch();
     json_response(201, format_appointment($row), $row['row_version']);
@@ -209,6 +242,18 @@ function handle_update_appointment($id)
     $input = get_json_input();
     $errors = array();
     $title = array_key_exists('title', $input) ? req_str($input, 'title', 160, $errors) : $row['title'];
+    $meeting_type = array_key_exists('meeting_type', $input) ? req_str($input, 'meeting_type', 80, $errors) : $row['meeting_type'];
+    $ward_id = array_key_exists('ward_id', $input) ? req_uuid($input, 'ward_id', $errors) : $row['ward_id'];
+    $resident_id = array_key_exists('resident_id', $input) ? opt_uuid($input, 'resident_id', $errors) : $row['resident_id'];
+    $case_id = array_key_exists('case_id', $input) ? opt_uuid($input, 'case_id', $errors) : $row['case_id'];
+    $preferred_on = array_key_exists('preferred_on', $input) ? req_str($input, 'preferred_on', 10, $errors) : $row['preferred_on'];
+    if ($preferred_on !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $preferred_on)) {
+        $errors['preferred_on'] = 'Must be an ISO date (YYYY-MM-DD).';
+    }
+    $preferred_time = array_key_exists('preferred_time', $input) ? req_str($input, 'preferred_time', 8, $errors) : $row['preferred_time'];
+    if ($preferred_time !== '' && !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $preferred_time)) {
+        $errors['preferred_time'] = 'Must be HH:mm or HH:mm:ss.';
+    }
     $venue = array_key_exists('venue_or_url', $input) ? opt_str($input, 'venue_or_url', 500, $errors) : $row['venue_or_url'];
     $accessibility = array_key_exists('accessibility_note', $input) ? opt_str($input, 'accessibility_note', 1000, $errors) : $row['accessibility_note'];
     $details = array_key_exists('details', $input) ? req_str($input, 'details', 8000, $errors) : $row['details'];
@@ -218,10 +263,28 @@ function handle_update_appointment($id)
 
     $pdo->beginTransaction();
     $pdo->prepare(
-        "UPDATE appointments SET title = ?, venue_or_url = ?, accessibility_note = ?, details = ?, row_version = row_version + 1
+        "UPDATE appointments
+         SET title = ?, meeting_type = ?, ward_id = ?, resident_id = ?, case_id = ?,
+             preferred_on = ?, preferred_time = ?, venue_or_url = ?, accessibility_note = ?,
+             details = ?, row_version = row_version + 1
          WHERE workspace_id = ? AND id = ?"
-    )->execute(array($title, $venue, $accessibility, $details, $auth['workspace_id'], $id));
+    )->execute(array(
+        $title, $meeting_type, $ward_id, $resident_id, $case_id,
+        $preferred_on, $preferred_time, $venue, $accessibility,
+        $details, $auth['workspace_id'], $id
+    ));
     write_audit($pdo, $auth['workspace_id'], $auth['user_id'], 'appointment.update', 'appointment', $id, 'success');
+    $stmt = $pdo->prepare(
+        "SELECT a.*, w.ward_name, u.display_name AS coordinator_name,
+                r.resident_ref, r.display_name AS resident_name,
+                c.reference AS case_reference, c.title AS case_title
+         FROM appointments a
+         LEFT JOIN wards w ON w.workspace_id = a.workspace_id AND w.id = a.ward_id
+         LEFT JOIN users u ON u.id = a.coordinator_user_id
+         LEFT JOIN residents r ON r.workspace_id = a.workspace_id AND r.id = a.resident_id
+         LEFT JOIN cases c ON c.workspace_id = a.workspace_id AND c.id = a.case_id
+         WHERE a.workspace_id = ? AND a.id = ? LIMIT 1"
+    );
     $stmt->execute(array($auth['workspace_id'], $id));
     $updated = $stmt->fetch();
     $pdo->commit();
