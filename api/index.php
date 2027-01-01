@@ -161,6 +161,7 @@ if (match_route('GET', '/v1/public/([^/]+)/home', $method, $path, $m)) { handle_
 if (match_route('GET', '/v1/public/([^/]+)/forms/cases/options', $method, $path, $m)) { handle_public_case_options($m[1]); }
 if (match_route('GET', '/v1/public/([^/]+)/cases', $method, $path, $m)) { json_error(405, 'method_not_allowed', 'Use POST to submit a public request.'); }
 if (match_route('GET', '/v1/public/([^/]+)/content/([a-z-]+)', $method, $path, $m)) { handle_public_content_list($m[1], $m[2]); }
+if (match_route('GET', '/v1/public/([^/]+)/projects/([^/]+)', $method, $path, $m)) { handle_public_get_project($m[1], $m[2]); }
 if (match_route('POST', '/v1/public/([^/]+)/cases', $method, $path, $m)) { handle_public_create_case($m[1]); }
 if (match_route('POST', '/v1/public/([^/]+)/case-tracking', $method, $path, $m)) { handle_public_track_case($m[1]); }
 if (match_route('POST', '/v1/public/([^/]+)/files', $method, $path, $m)) { handle_public_upload_file($m[1]); }

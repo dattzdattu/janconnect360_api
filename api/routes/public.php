@@ -268,9 +268,8 @@ function handle_public_create_case($slug)
 
     json_response(201, array(
         'reference' => $ref,
-        'tracking_secret' => $tracking_secret,
         'status' => 'received',
-        'message' => 'Save your tracking_secret safely. It is shown only once and is required to check status.',
+        'message' => 'Request submitted successfully. Use your reference number to track status.',
     ));
 }
 
@@ -279,20 +278,17 @@ function handle_public_track_case($slug)
     $input = get_json_input();
     $errors = array();
     $reference = strtoupper(req_str($input, 'reference', 40, $errors));
-    $tracking_secret = req_str($input, 'tracking_secret', 128, $errors);
     if (!empty($errors)) {
-        json_error(422, 'invalid_field', 'reference and tracking_secret are required.', $errors);
+        json_error(422, 'invalid_field', 'Request reference is required.', $errors);
     }
 
     $pdo = get_db();
     if ($slug === 'all') {
         $stmt = $pdo->prepare(
             "SELECT c.id, c.workspace_id, c.reference, c.status, c.created_at, c.updated_at,
-                    CONCAT(ws.assembly_name, ' · ', w.ward_name) AS ward_name,
-                    cc.secret_digest, cc.expires_at, cc.revoked_at
+                    CONCAT(ws.assembly_name, ' · ', w.ward_name) AS ward_name
              FROM cases c
              INNER JOIN workspaces ws ON ws.id = c.workspace_id
-             INNER JOIN case_claims cc ON cc.workspace_id = c.workspace_id AND cc.case_id = c.id
              LEFT JOIN wards w ON w.workspace_id = c.workspace_id AND w.id = c.ward_id
              WHERE ws.status = 'active' AND ws.public_enabled = 1 AND c.reference = ?
              LIMIT 1"
@@ -304,10 +300,8 @@ function handle_public_track_case($slug)
         $ws = find_public_workspace($slug);
         $wsId = $ws['id'];
         $stmt = $pdo->prepare(
-            "SELECT c.id, c.workspace_id, c.reference, c.status, c.created_at, c.updated_at, w.ward_name,
-                    cc.secret_digest, cc.expires_at, cc.revoked_at
+            "SELECT c.id, c.workspace_id, c.reference, c.status, c.created_at, c.updated_at, w.ward_name
              FROM cases c
-             INNER JOIN case_claims cc ON cc.workspace_id = c.workspace_id AND cc.case_id = c.id
              LEFT JOIN wards w ON w.workspace_id = c.workspace_id AND w.id = c.ward_id
              WHERE c.workspace_id = ? AND c.reference = ?
              LIMIT 1"
@@ -316,15 +310,8 @@ function handle_public_track_case($slug)
         $row = $stmt->fetch();
     }
 
-    $given_digest = hash('sha256', $tracking_secret);
-    if (
-        !$row ||
-        $row['revoked_at'] !== null ||
-        strtotime($row['expires_at'] . ' UTC') <= time() ||
-        !hash_equals($row['secret_digest'], $given_digest)
-    ) {
-        // Generic error to prevent reference enumeration
-        json_error(404, 'not_found', 'No matching request found for the provided reference and secret.');
+    if (!$row) {
+        json_error(404, 'not_found', 'No matching request found for the provided reference.');
     }
 
     $ustmt = $pdo->prepare(
@@ -572,4 +559,39 @@ function handle_public_apply_job($slug, $job_id)
         'status' => 'submitted',
         'message' => 'Your application has been submitted successfully.',
     ));
+}
+
+function handle_public_get_project($slug, $id)
+{
+    $ws = find_public_workspace($slug);
+    if (!is_valid_uuid($id)) {
+        json_error(404, 'not_found', 'Development work not found.');
+    }
+
+    $pdo = get_db();
+    $stmt = $pdo->prepare(
+        "SELECT p.id, p.title, p.status, p.completion_pct, p.current_milestone, p.target_on,
+                p.details, p.updated_at, w.ward_name, m.label AS department_label
+         FROM projects p
+         LEFT JOIN wards w ON w.workspace_id = p.workspace_id AND w.id = p.ward_id
+         LEFT JOIN master_values m ON m.workspace_id = p.workspace_id AND m.id = p.department_id
+         WHERE p.workspace_id = ? AND p.id = ? AND p.public_status = 'published'
+         LIMIT 1"
+    );
+    $stmt->execute(array($ws['id'], $id));
+    $row = $stmt->fetch();
+    if (!$row) {
+        json_error(404, 'not_found', 'Development work not found.');
+    }
+
+    $pstmt = $pdo->prepare(
+        "SELECT inspection_on, completion_pct, status, milestone_reached, next_milestone, next_target_on, public_summary
+         FROM project_progress
+         WHERE workspace_id = ? AND project_id = ? AND publication_status = 'published'
+         ORDER BY inspection_on DESC, created_at DESC LIMIT 50"
+    );
+    $pstmt->execute(array($ws['id'], $id));
+    $row['updates'] = $pstmt->fetchAll();
+
+    json_response(200, $row, null, 'public, max-age=60');
 }
